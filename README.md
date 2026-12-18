@@ -1,6 +1,6 @@
 # VangPro 2
 
-An unofficial Windows Vanguard simulator based on the Project Ignis EDOPro client and its modified duel engine. Private play beta 1, 18 December 2026.
+An unofficial Windows Vanguard simulator based on the Project Ignis EDOPro client and its modified duel engine. Private play beta 2, 18 December 2026.
 
 **[Download the Windows build](https://github.com/edis300/vanguard-updates/raw/main/VangPro2-Windows.zip)** · [Source and build files](https://github.com/edis300/vanguard-updates/raw/main/VangPro2-Source.zip) · [Checksums](https://github.com/edis300/vanguard-updates/blob/main/SHA256SUMS.txt)
 
@@ -10,6 +10,16 @@ An unofficial Windows Vanguard simulator based on the Project Ignis EDOPro clien
 2. Select **Vanguard vs AI**, **00 Vanguard - Play against AI**, then **Start fight**. Try Standard with Brunhilde against Bastion. There are 12 examples across Standard, V Premium and Premium.
 3. Select cards to replace or cancel to keep your hand. Click a hand unit and then a rear-guard circle to call it. Click your vanguard for skill actions. Right-click or cancel to advance.
 4. The portable client draws text panels from the card database. It includes no card illustrations. Cards with incomplete effects may require **Resolve a skill manually**.
+
+## Optional card pictures
+
+Tick **Download card art as needed** on the main menu. As you view cards in the editor or play a fight, VangPro 2 requests missing pictures directly from the card wiki, the official English card list or Deedee Atlas. The provider receives your IP address and the requested picture URL. No deck files are sent. The checkbox starts off.
+
+Pictures go into **pics** beside the game and remain available offline. Untick the box to stop new downloads. Existing pictures stay in place. If a link is missing, unavailable or unsupported, the game keeps showing the card's stat panel. Restart to retry a failed link. To use your own copies, put **ID.jpg** or **ID.png** in **expansions/pics**, replacing ID with the numeric card ID. The ZIP includes only a link index. There are 16,342 links including the crest and all 201 distinct sample cards. Some cards have only locally supplied artwork.
+
+## Rules in beta 2
+
+Standard automatically includes one Energy Generator. On the first ride it enters the crest zone, and the player going second gains three energy. At the start of each subsequent ride phase, charge three up to ten. Once per turn in the main phase, select your vanguard to spend seven energy and draw one card. Over Triggers now stay face-up in Removed after a check or when removed from the guardian circle.
 
 ## Private Steam fight
 

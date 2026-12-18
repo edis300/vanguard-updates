@@ -10,7 +10,7 @@ local M,S,H,D,X,R,G,O=LOCATION_MZONE,LOCATION_SZONE,LOCATION_HAND,LOCATION_DECK,
 local UP,REST,DOWN=POS_FACEUP_ATTACK,POS_FACEUP_DEFENSE,POS_FACEDOWN_DEFENSE
 local move,position=Duel.VgMove,Duel.VgPosition
 local P={[0]={},[1]={}}
-local printed,plus,critical,hidden,used={},{},{},{},{}
+local printed,plus,critical,excluded,used={},{},{},{},{}
 local turn,active,first,ended=0,0,0,false
 local cpu=VG_CPU or {}
 local function code(c) return c:GetOriginalCode() end
@@ -41,7 +41,12 @@ local function units(p)
  end)
 end
 local function soul(p) return filter(list(vc(p):GetOverlayGroup()),function(c) return c~=P[p].heart end) end
-local function damage(p) return filter(zone(p,R),function(c) return not hidden[c] end) end
+local function damage(p) return filter(zone(p,R),function(c) return not excluded[c] end) end
+-- Removed cards are public. The engine shares this pile with damage and Bind.
+local function removeFaceUp(p,c)
+ excluded[c]=true
+ move(c,p,R,0,POS_FACEUP_DEFENSE)
+end
 local function face(p,up) return filter(damage(p),function(c) return c:IsFaceup()==up end) end
 local function at(p,k) return field(p,k<5 and M or S,k%5) end
 local function index(c) return c:GetSequence()+(c:IsLocation(S) and 5 or 0) end
@@ -325,7 +330,7 @@ end
 -- permanent removal and damage in the native shared storage location.
 local BOUND=UP | 0x10
 local function manualBind(p)
- local pile=filter(zone(p,R),function(c) return hidden[c]=="bind" end)
+ local pile=filter(zone(p,R),function(c) return excluded[c]=="bind" end)
  local from={[8472]=zone(p,H),[8473]=zone(p,G),[8474]=rear(p)}
  local opts={}
  for k=8472,8474 do if #from[k]>0 then opts[#opts+1]=k end end
@@ -336,11 +341,11 @@ local function manualBind(p)
  if from[act] then
   local c=pick(p,from[act],act)
   reset(c)
-  hidden[c]="bind"
+  excluded[c]="bind"
   move(c,p,R,0,BOUND)
  else
   local c=pick(p,pile,act)
-  hidden[c]=nil
+  excluded[c]=nil
   if act==8475 then move(c,p,H,0,DOWN) else drop(p,c) end
  end
 end
@@ -428,7 +433,7 @@ local function main(p)
    return not s.order and has(c,256) and grade(c)<=grade(vc(p)) and (code(c)~=976092478 or #face(p,true)>=2)
   end)
   local skill=code(vc(p))==900002001 and not actDone and grade(vc(1-p))>=3 and #soul(p)>0
-  local energy=s.energy and s.energy>=7
+  local energy=s.energy and s.energy>=7 and s.generatorDrawTurn~=turn
   local act
   if cpu[p] then
    local ai
@@ -465,7 +470,10 @@ local function main(p)
    actDone=true sb(p)
    local t=filter(units(p),function(c) return has(c,6144) end)
    for _,c in ipairs(choose(p,t,8071,2,2,function(x) return printed[x] end)) do add(c,5000) end
-  elseif act==8024 then setEnergy(p,s.energy-7) draw(p)
+  elseif act==8024 and energy then
+   s.generatorDrawTurn=turn
+   setEnergy(p,s.energy-7)
+   draw(p)
   elseif act==8423 then useRearSkill(p,skills(p))
   elseif act==8029 then manual(p) end
  end
@@ -493,7 +501,7 @@ local function trigger(p,c,drive,source)
   local x=pick(p,filter(units(p),function(u) return u~=vc(p) and u:IsPosition(REST) end),8048)
   if x then position(x,UP) end
  elseif t==32 then
-  hidden[c]=true move(c,p,R,0,POS_FACEDOWN_ATTACK) draw(p)
+  removeFaceUp(p,c) draw(p)
   if drive then
    add(target(8049),100000000)
    if code(c)==900002011 or code(c)==964429282 then add(target(8049),100000000) end
@@ -606,8 +614,8 @@ local function finishGuard(p,group)
   if has(c,2) then
    used[c]=true move(c,p,X,0,UP)
   elseif P[p].fmt=="D" and (has(c,4) or trig(c)==32) then
-   hidden[c]=true reset(c)
-   move(c,p,R,0,has(c,4) and POS_FACEUP_DEFENSE or POS_FACEDOWN_ATTACK)
+   reset(c)
+   removeFaceUp(p,c)
   else
    drop(p,c)
    retired[#retired+1]=c
@@ -899,12 +907,13 @@ local function play()
   P[p].acted={}
   Duel.VgPhase(p,0)
   for _,c in ipairs(units(p)) do if c:IsPosition(REST) then position(c,UP) end end
-  if P[p].energy then setEnergy(p,P[p].energy+3) end
   refresh(p)
   Duel.VgPhase(p,PHASE_DRAW)
   draw(p)
   if check() then break end
   Duel.VgPhase(p,PHASE_STANDBY)
+  -- The crest must already be in play when the ride phase begins.
+  if P[p].energy~=nil then setEnergy(p,P[p].energy+3) end
   local g=grade(vc(p))
   rideStep(p)
   if check() then break end
