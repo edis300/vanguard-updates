@@ -1,13 +1,33 @@
-# Vanguard card updates
+# VangPro 2
 
-This is the update feed for the custom ProjectIgnis Vanguard client. It contains the card databases, menu text, rule scripts and the built-in Solo Mode examples. Card data includes cards whose effects still require manual resolution.
+An unofficial Windows Vanguard simulator based on the Project Ignis EDOPro client and its modified duel engine. Private play beta 1, 18 December 2026.
 
-## Players
+**[Download the Windows build](https://github.com/edis300/vanguard-updates/raw/main/VangPro2-Windows.zip)** · [Source and build files](https://github.com/edis300/vanguard-updates/raw/main/VangPro2-Source.zip) · [Checksums](https://github.com/edis300/vanguard-updates/blob/main/SHA256SUMS.txt)
 
-Start the compatible client with an internet connection and wait for **Vanguard updates** under Repositories to finish before starting a game. Both players need the same client and rules. If the feed is unavailable, the client can use the installed files.
+## First fight
 
-The game executable, Steam runtime, artwork, player settings, saved decks and replays are kept out of this feed.
+1. Extract the entire Windows ZIP into its own writable folder. Keep the executable, engine and folders together. Open **vangpro2.exe**.
+2. Select **Vanguard vs AI**, **00 Vanguard - Play against AI**, then **Start fight**. Try Standard with Brunhilde against Bastion. There are 12 examples across Standard, V Premium and Premium.
+3. Select cards to replace or cancel to keep your hand. Click a hand unit and then a rear-guard circle to call it. Click your vanguard for skill actions. Right-click or cancel to advance.
+4. The portable client draws text panels from the card database. It includes no card illustrations. Cards with incomplete effects may require **Resolve a skill manually**.
 
-## Maintainers
+## Private Steam fight
 
-Publish changes to scripts and databases together on the main branch. Keep scripts under `script/`, databases and `strings.conf` under `data/`, and change `version.txt` for every release. Test a new release on a separate local copy before publishing. Only grant write access to trusted maintainers because the game runs scripts from this repository.
+Both players need the same client and rules, separate Steam accounts and a compatible official 32-bit Steamworks **steam_api.dll** beside their own executable. Obtain the Windows x86 redistributable from the [Steamworks SDK](https://partner.steamgames.com/doc/sdk) if you have access. This build targets the flat API with SteamFriends v018, SteamUser v023 and SteamNetworkingMessages v002. The Steam library is excluded from these downloads. Solo play and LAN work independently of Steam.
+
+1. Both players sign into Steam and select **Steam Online** in VangPro 2. This is a development test using Spacewar App ID 480. Steam can show Spacewar as your activity. Leave the guest on this screen.
+2. The host chooses **Create private room**, then **Invite friend**. Select the online friend and choose **Send invite**. The guest chooses **Accept invitation** in VangPro 2.
+3. Choose decks in the same format, then both press **Ready**. The host selects **Start**. Choose rock, paper or scissors to determine who gets to choose the first turn.
+4. The host runs the duel. Stay connected throughout the fight. Create a new room if the connection ends. Use trusted opponents. The host's machine processes both decks and private choices.
+
+Private play has been exercised with two local clients and a simulated Steam service. A live Steam invite and an entire online fight still need verification. For LAN, use the LAN menu on both computers.
+
+## Updates
+
+VangPro 2 checks this repository at launch. Wait for **Vanguard updates** under **Repositories** before joining. The game loads updated rules, card data and menu text from the local repository and keeps the bundled files available offline. Start with `vangpro2.exe -r` to skip fetching updates. For a new executable or engine, download and extract a fresh Windows ZIP. Keep your own decks in a separate backup.
+
+Maintainers should commit compatible files in **script/** and **data/** together and update **version.txt**. The client runs Lua from that repository. Limit repository write access to trusted maintainers.
+
+## Source and notices
+
+The [corresponding source archive](https://github.com/edis300/vanguard-updates/raw/main/VangPro2-Source.zip) includes the modified native client, engine, dependency version lists, build projects, test code and build notes in `vanguard/release-info/BUILD.md`. Runtime scripts are provided as source with the Windows build. See LICENSE.txt, COPYING.txt and the notices folder for the AGPLv3, GPL and dependency notices. This is an independent modification. No endorsement by Project Ignis, Bushiroad or Valve is implied.
