@@ -3,7 +3,11 @@
 -- M4 shows guardians, S4 shows checks and S0 stages the current order.
 -- These public layout hints carry slot numbers only, never hidden card IDs.
 local VG_G_SLOTS,VG_ACQUIRED_ACCEL,VG_ENERGY=210,211,212
+local VG_CHECK,GENERATOR_ID=213,990390019
 -- Each fight uses real OCG cards and emits standard EDOPro messages.
+-- Full effects mode is a separate controller. See proc_vglink.lua.
+-- Rooms (LAN + AI, online) have no menu script: they always use full effects. The old Solo entry (VG_MENU without VG_FULL) keeps the old rules.
+if VG_FULL or not VG_MENU then Duel.LoadScript("proc_vglink.lua") return end
 Duel.LoadScript("vg_pool.lua")
 if not VGDecks then Duel.LoadScript("vg_decks.lua") end
 local M,S,H,D,X,R,G,O=LOCATION_MZONE,LOCATION_SZONE,LOCATION_HAND,LOCATION_DECK,LOCATION_EXTRA,LOCATION_REMOVED,LOCATION_GRAVE,LOCATION_OVERLAY
@@ -14,6 +18,11 @@ local printed,plus,critical,excluded,used={},{},{},{},{}
 local turn,active,first,ended=0,0,0,false
 local cpu=VG_CPU or {}
 local function code(c) return c:GetOriginalCode() end
+-- HINT_CARD is public and recorded. Only announce the source of a resolving
+-- ability, never its hidden costs or targets. Passive power checks stay silent.
+local function activate(c)
+ Duel.Hint(HINT_CARD,1,c==GENERATOR_ID and GENERATOR_ID or code(c))
+end
 local function grade(c) return c:GetOriginalLevel() & 255 end
 local function info(c) return VGCards[code(c)] end
 local function has(c,bit) return c and info(c)[2]&bit~=0 end
@@ -204,20 +213,27 @@ local function call(p,c,skip,fromHand)
  refresh(p)
  if code(c)==900001003 and has(vc(p),6144) and #face(p,true)>0 then
   local t=filter(zone(p,G),function(x) return has(x,4096) and code(x)~=code(c) and grade(x)<=grade(vc(p)) end)
-  if #t>0 and ask(p,8067,true) and cb(p,1) then call(p,pick(p,t,8068,grade)) end
+  if #t>0 and ask(p,8067,true) and cb(p,1) then
+   activate(c)
+   call(p,pick(p,t,8068,grade))
+  end
  end
  return k
 end
 local function rideEffects(p,c,old)
- if grade(old)==0 and has(old,1024) and p~=first then draw(p) end
+ if grade(old)==0 and has(old,1024) and p~=first then activate(old) draw(p) end
  if code(c)==930613958 and code(old)==989260394 and revealGradeThree(p,2,8420) then
+  activate(old)
   local x=top(p)
   if x then
    Duel.ConfirmDecktop(p,1)
    if has(x,256) then drop(p,x) else call(p,x) end
   end
- elseif code(c)==924222925 and code(old)==930613958 and revealGradeThree(p,3,8421) then draw(p)
+ elseif code(c)==924222925 and code(old)==930613958 and revealGradeThree(p,3,8421) then
+  activate(old)
+  draw(p)
  elseif code(c)==900002003 and code(old)==900002004 and #soul(p)>0 and ask(p,8060,true) and sb(p) then
+  activate(c)
   local x=top(p)
   if x then
    if not cpu[p] then Duel.ConfirmCards(p,x) end
@@ -225,6 +241,7 @@ local function rideEffects(p,c,old)
    draw(p)
   end
  elseif code(c)==900002002 and code(old)==900002003 then
+  activate(c)
   local x=top(p)
   if x then
    Duel.ConfirmDecktop(p,1)
@@ -234,6 +251,7 @@ local function rideEffects(p,c,old)
  elseif code(c)==900002001 and #face(p,true)>=2 then
   local can=filter(soul(p),function(x) return has(x,16384) end)
   if #can>0 and ask(p,8063,true) and cb(p,2) and sb(p,true) then
+   activate(c)
    local seen=list(Duel.GetDecktopGroup(p,7))
    if #seen>0 and not cpu[p] then Duel.ConfirmCards(p,Group.CreateGroup(table.unpack(seen))) end
    local k
@@ -276,7 +294,10 @@ local function ride(p,c)
   Duel.Hint(VG_ACQUIRED_ACCEL,p,1)
   say(p,8082)
  end
- if P[p].generator and P[p].energy==nil then setEnergy(p,p~=first and 3 or 0) end
+ if P[p].generator and P[p].energy==nil then
+  activate(GENERATOR_ID)
+  setEnergy(p,p~=first and 3 or 0)
+ end
  refresh(p)
  rideEffects(p,c,old)
 end
@@ -388,17 +409,19 @@ local function useRearSkill(p,acts)
  local c=pick(p,acts,8424)
  local n=code(c)
  if n==989260394 then
-  if cb(p,1) then P[p].acted[c]=true add(vc(p),5000) end
+  if cb(p,1) then activate(c) P[p].acted[c]=true add(vc(p),5000) end
  elseif n==978167515 then
+  activate(c)
   reset(c) move(c,p,O,2,UP)
   local t=filter(rear(p),function(x) return grade(x)==3 end)
   add(pick(p,t,8045),10000)
- elseif n==982802590 and sb(p) and sb(p) then add(c,5000) end
+ elseif n==982802590 and sb(p) and sb(p) then activate(c) add(c,5000) end
  refresh(p)
 end
 local function playOrder(p,c)
  P[p].order=true
  move(c,p,S,0,UP)
+ activate(c)
  if code(c)==976092478 then
   cb(p,2) draw(p,2)
   if not check() then add(pick(p,units(p),8425),5000) end
@@ -468,10 +491,12 @@ local function main(p)
   if act==8020 or act==8027 then return
   elseif act==8064 then
    actDone=true sb(p)
+   activate(vc(p))
    local t=filter(units(p),function(c) return has(c,6144) end)
    for _,c in ipairs(choose(p,t,8071,2,2,function(x) return printed[x] end)) do add(c,5000) end
   elseif act==8024 and energy then
    s.generatorDrawTurn=turn
+   activate(GENERATOR_ID)
    setEnergy(p,s.energy-7)
    draw(p)
   elseif act==8423 then useRearSkill(p,skills(p))
@@ -520,7 +545,7 @@ local function reveal(p,drive,attacker)
  local c=top(p)
  if not c then check() return end
  move(c,p,S,4,UP)
- Duel.Hint(HINT_CARD,1,code(c))
+ if trig(c)==64 then Duel.Hint(VG_CHECK,p,code(c)) else activate(c) end
  if drive and grade(c)==3 then P[p].checkedThree=true end
  if not trigger(p,c,drive,attacker) then
   if drive then move(c,p,H,0,DOWN)
@@ -542,21 +567,20 @@ local function placeGuardian(p,group,c)
  move(c,p,#group==0 and M or O,4,UP)
  group[#group+1]=c
 end
-local function guardFlash(c) Duel.Hint(HINT_CARD,1,code(c)) end
 local function perfectGuard(p,c,t)
  local n=code(c)
  if n==933237932 and t~=vc(p) then return false end
  if n==980116769 and info(t)[5]~=info(c)[5] then return false end
  -- Conditional sentinels count the hand after the entire call.
  if has(c,65536) then
-  guardFlash(c)
+  activate(c)
   if hand(p)>=2 then discard(p) end
   return true
  end
  local cost=filter(zone(p,H),function(x) return n~=980116769 or info(x)[5]==info(c)[5] end)
  if #cost==0 or not ask(p,8042,true) then return false end
  drop(p,pick(p,cost,8014,discardScore))
- guardFlash(c)
+ activate(c)
  if n==933237932 and #filter(zone(p,G),function(x) return code(x)==n end)>0 then
   local x=pick(p,face(p,false),8054)
   if x then position(x,UP) end
@@ -567,7 +591,7 @@ local function guardBonus(p,c,t)
  local n=code(c)
  if n==917568995 and hand(p)>0 and ask(p,8477,false) then
   move(pick(p,zone(p,H),8478,discardScore),p,O,2,UP)
-  guardFlash(c)
+  activate(c)
   return 5000*(#soul(p)//3)
  elseif n==921688636 then
   local costs={}
@@ -578,7 +602,7 @@ local function guardBonus(p,c,t)
    local cost=options(p,8482,costs)
    if cost==8481 then return 0 end
    if cost==8479 then sb(p) else setEnergy(p,P[p].energy-2) end
-   guardFlash(c)
+   activate(c)
    local opp=grade(vc(1-p))
    return (grade(vc(p))<opp or opp>=3) and 15000 or 10000
   end
@@ -592,7 +616,7 @@ local function guardBonus(p,c,t)
   if gb and #spare>0 and open>0 and ask(p,8483,true) then
    local x=pick(p,spare,8484)
    used[x]=true position(x,UP)
-   guardFlash(c)
+   activate(c)
    return 5000*open
   end
  elseif n==980972997 and not cpu[p] then
@@ -601,7 +625,7 @@ local function guardBonus(p,c,t)
   local cost=choose(p,r,8485,0,#r)
   if #cost>0 then
    for _,x in ipairs(cost) do drop(p,x) end
-   guardFlash(c)
+   activate(c)
    return 10000*#cost
   end
  end
@@ -625,7 +649,7 @@ local function finishGuard(p,group)
  for _,c in ipairs(retired) do
   local n=code(c)
   if (n==917865843 or n==982155959 or (n==953159202 and has(vc(p),131072))) and ask(p,8486,true) then
-   guardFlash(c)
+   activate(c)
    move(c,p,O,2,UP)
   end
  end
@@ -697,15 +721,23 @@ local function attack(p,a,t)
  local bonus,two,bounce=0,false,false
  position(a,REST)
  P[p].checkedThree=nil
- if code(a)==963528699 and a~=vc(p) and #face(p,true)>0 and ask(p,8426,true) and cb(p,1) then bonus=bonus+5000 end
+ if code(a)==963528699 and a~=vc(p) and #face(p,true)>0 and ask(p,8426,true) and cb(p,1) then
+  activate(a)
+  bonus=bonus+5000
+ end
  if boost and canBoost(boost) and boost:IsPosition(UP) and ask(p,8033,true) then
   position(boost,REST)
-  if code(boost)==950788172 then add(boost,2000) end
-  if a~=vc(p) and code(a)==900002005 and has(boost,4096) then bonus=bonus+5000 end
-  if code(boost)==900001003 and has(a,16384) then bonus=bonus+5000 end
+  if code(boost)==950788172 then activate(boost) add(boost,2000) end
+  if a~=vc(p) and code(a)==900002005 and has(boost,4096) then activate(a) bonus=bonus+5000 end
+  if code(boost)==900001003 and has(a,16384) then activate(boost) bonus=bonus+5000 end
   if a~=vc(p) and grade(vc(p))>=3 and (has(vc(p),4096) or code(vc(p))==code(a)) and #face(p,true)>0 then
-   if code(boost)==900002008 and code(a)==900002005 and ask(p,8073,true) then two=cb(p,1)
-   elseif code(boost)==900002009 and code(a)==900002006 and ask(p,8074,true) and cb(p,1) then add(boost,5000) bounce=true end
+   if code(boost)==900002008 and code(a)==900002005 and ask(p,8073,true) then
+    two=cb(p,1)
+    if two then activate(boost) end
+   elseif code(boost)==900002009 and code(a)==900002006 and ask(p,8074,true) and cb(p,1) then
+    activate(boost)
+    add(boost,5000) bounce=true
+   end
   end
  else boost=nil end
  local function ap() return power(a)+(boost and power(boost) or 0)+bonus end
@@ -736,7 +768,7 @@ local function attack(p,a,t)
  finishGuard(q,group)
  if boost and code(boost)==917568995 and ask(p,8487,false) then
   local back=ask(p,8488,true)
-  guardFlash(boost)
+  activate(boost)
   for i=1,back and 1 or 2 do
    local c=top(p)
    if c then move(c,p,O,2,UP) end
@@ -750,6 +782,7 @@ local function attack(p,a,t)
   if #t>0 and ask(p,8427,true) then
    P[p].acted[vc(p)]=true
    discard(p)
+   activate(vc(p))
    local c=pick(p,t,8428,function(x) return (x:IsLocation(M) and 50000 or 0)+(x:IsPosition(REST) and 100000 or 0)+printed[x] end)
    if c:IsPosition(REST) then position(c,UP) end
    add(c,10000)
@@ -913,7 +946,10 @@ local function play()
   if check() then break end
   Duel.VgPhase(p,PHASE_STANDBY)
   -- The crest must already be in play when the ride phase begins.
-  if P[p].energy~=nil then setEnergy(p,P[p].energy+3) end
+  if P[p].energy~=nil then
+   activate(GENERATOR_ID)
+   setEnergy(p,P[p].energy+3)
+  end
   local g=grade(vc(p))
   rideStep(p)
   if check() then break end
