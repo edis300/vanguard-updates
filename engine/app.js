@@ -100,7 +100,7 @@ for(const c of WIKI_GRANBLUE){if(WIKI_IMG[c.id])c.img=WIKI_IMG[c.id];const i=BAS
 {const have=new Set(BASE.map(c=>c.id));for(const c of WIKI_GENESIS){if(WIKI_IMG[c.id])c.img=WIKI_IMG[c.id];if(have.has(c.id)){const b=BASE.find(x=>x.id===c.id);Object.assign(b,{img:c.img||b.img,wiki:c.wiki,race:c.race,errata:c.errata,power:c.power,shield:c.shield});if(c.id==='goddess-of-good-luck-fortuna'){Object.assign(b,{text:c.text,source:c.source,verify:'from the wiki (power corrected: wiki says 1300, a typo for 13000)'})}}else BASE.push(c)}}
 
 const DB={cards:{}};
-const isToken=id=>/^(ticket|gift|token|crest)-|^(system-code-x-ceed|x-ceed-net|energy-generator|hidden)$/.test(id)||isToken1(id);const isToken1=id=>/^(gift|ticket)-/.test(id);
+const isToken=id=>/^(ticket|gift|token|crest)-|^(system-code-x-ceed|x-ceed-net|energy-generator|hidden)$/.test(id)||isToken1(id);const isToken1=id=>/^(gift|ticket)-|^(persona-shield|god-hand)$/.test(id);
 const isPG=d=>d.sentinel&&(d.pgNoCost||/cannot be hit/i.test(d.text||''));
 function norm(c){return Object.assign({clan:'Granblue',grade:0,power:5000,shield:0,crit:1,type:'normal',trigger:'',skill:'',sentinel:false,gift:'',race:'',text:'',script:'',source:'',verify:'',format:'V Premium',errata:'',bugged:false,note:'',wiki:''},c,{id:c.id||slug(c.wiki||c.name)})}
 Object.assign(CUSTOM,{"prominent-personality-terminer":"/*full*/({manualText:''})"});
