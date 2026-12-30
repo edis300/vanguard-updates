@@ -76,6 +76,7 @@ function snap(){if(!g)return;const now=new Map();
  const b=g.battle&&g.battle.A&&g.battle.T?g.battle:null;if(b!==lastBattle){if(lastBattle)st+='be=1,';lastBattle=b;for(const p of g.P){const h=b?(accels(p).find(x=>x[1]>2&&[b.A,b.T].includes(p.circles[x[0]].u))||[0,0])[1]:0;if((p.__hot||0)!==h){p.__hot=h;st+=`ah${p.i}=${h},`}}if(b){const A=reg(b.A,0),T=reg(b.T,0);if(A&&T)st+=`ba={${A},${T}},`}}
  if(rv!==lastReveal){lastReveal=rv;if(rv&&rv.card)st+=`ck={${rv.p.i},${NUM.get(rv.card.id)||0},${D(rv.card).type==='trigger'?1:0}},`}
  if(logQ.length){st+='lg={'+logQ.map(q=>S(q.m)).join(',')+'},lc={'+logQ.map(q=>q.n)+'},';logQ=[]}if(rvl.length)st+='rv={'+rvl+'},';
+ /* decks shuffled since the last look: the board plays its shuffle animation */{const sh=[];for(const p of g.P){const d=p.deck,n=d.__sh||0;if(n&&(p.__shD!==d||p.__shN!==n)&&d.length>1)sh.push(p.i);p.__shD=d;p.__shN=n}if(sh.length)st+='sh={'+sh+'},'}
  if(st||c.length)out.steps.push('{'+st+'c={'+c.map(x=>'{'+x+'}').join(',')+'}}');prev=now}
 const pw=u=>{try{return Math.max(0,Math.min(g.eff(u).power|0,2e9))}catch(e){return 0}};
 // The prompt bar shows about sixty letters.

@@ -201,6 +201,7 @@ local function step(st)
    if #t>0 then Duel.ConfirmCards(1-p,Group.CreateGroup(table.unpack(t))) end
   end
  end
+ if st.sh then for _,p in ipairs(st.sh) do Duel.ShuffleDeck(p) end end -- the shuffle animation (the engine has the real order)
  if st.en then for p=0,1 do if st.en[p+1]>=0 then Duel.Hint(VG_ENERGY,p,st.en[p+1]) end end end
  if st.ck then Duel.Hint(VG_CHECK,st.ck[1],st.ck[2]|((st.ck[3] or 0)<<32)) Duel.Hint(HINT_ZONE,st.ck[1],0) end
  if st.ba then
