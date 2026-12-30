@@ -96,15 +96,15 @@ function actions(p,ph){const A=[];const add=(c,l,f,w)=>A.push({c,l,f,w});
  if(ph==='ride'){const n=g.rideDeckNext(p);if(n&&p.hand.length&&!p.rodeThisTurn)add(n,'Ride '+name(n)+' from the ride deck',async()=>(await g.rideFromDeck(p))?'end':0);
   for(const c of p.hand)if(g.canRide(p,c))add(c,'Ride '+name(c),async()=>{await g.ride(p,c);return'end'});return A}
  if(ph==='battle'){for(const k of Object.keys(p.circles))if(p.circles[k].u&&g.canAttack(p,k)){const T=g.targets(p,k);if(T.length)A.push({c:p.circles[k].u,l:'Attack',w:T.map(t=>reg(p.opp.circles[t].u,p.opp.i)),f:async v=>{const t=T.find(t=>reg(p.opp.circles[t].u,p.opp.i)===v)||T[0];await g.attack(p,k,t)}})}return A}
- const act=(c,z,f)=>{for(const a of g.actsOf(p,c,z)||[]){const used=a.once&&p.actsUsed[c.uid+'|'+a.label];let ok=!used;if(ok&&a.can)try{ok=!!g.actCanU(c,()=>a.can(g.ctx(p,c,z)))}catch(e){ok=false}if(ok)add(c,'ACT: '+a.label,()=>g.useAct(p,c,f||z,a))}};
+ /* The vanguard's menu also lists skills of cards elsewhere: say whose they are. */const WHERE={soul:'soul',damage:'damage zone',bind:'bind zone',orderZone:'order zone',crest:'crest zone',gzone:'G zone',automod:'AutoMOD',scouted:'scouted',docked:'stationed',monBox:'Monster Box',drop:'drop zone'};
+ const act=(c,z,f)=>{for(const a of g.actsOf(p,c,z)||[]){const used=a.once&&p.actsUsed[c.uid+'|'+a.label];let ok=!used;if(ok&&a.can)try{ok=!!g.actCanU(c,()=>a.can(g.ctx(p,c,z)))}catch(e){ok=false}if(ok)add(c,(WHERE[z]?name(c)+' ('+WHERE[z]+') - ':'ACT: ')+a.label,()=>g.useAct(p,c,f||z,a))}};
  for(const c of[...p.hand]){const d=D(c);if(g.callable(p,c)){const w=g.rcKeys(p).filter(k=>g.canCallTo(p,c,k));if(w.length)add(c,'Call '+name(c),k=>g.uiCall(p,c,k),w)}
   if(g.canXOD&&g.canXOD(p,c))add(c,'X-overDress '+name(c),()=>g.uiCall(p,c,null,'xod'));if(g.odKeys){const w=g.odKeys(p,c);if(w.length)add(c,'overDress '+name(c),k=>g.uiCall(p,c,k,'od'),w)}
   if((d.type==='order'||g.bfPlayable(c))&&d.order!=='blitz'&&g.canPlayOrder(p,c))add(c,'Play '+name(c),()=>g.playOrder(p,c));
   if(d.dualis&&DB.cards[d.dualis]&&DB.cards[d.dualis].order!=='blitz')add(c,'Play as order: '+DB.cards[d.dualis].name,()=>g.playDualis(p,c));act(c,'hand')}
  for(const c of[...p.drop]){const d=D(c);if(d.type==='order'&&(c.__playDrop===g.turnNo||(window.VG.hooksOf(d)||{}).dropPlay)&&g.canPlayOrder(p,c))add(c,'Play '+name(c)+' from drop',()=>g.playOrder(p,c));act(c,'drop')}
  for(const k of Object.keys(p.circles)){const u=p.circles[k].u;if(!u)continue;act(u,k==='VC'?'VC':k,'field');if(k!=='VC'&&COL[k]!==undefined){const o=k[0]==='B'?FRONT[COL[k]]:BACK[COL[k]];if(o!=='VC'&&!p.circles[o].lock&&!p.circles[k].lock&&!u.noMove)add(u,'Move '+name(u),()=>g.uiMove(p,k,o))}}
- for(const z of['soul','damage','bind','orderZone','crestZone','gzone','rideDeck','automod'])for(const c of[...(p[z]||[])])if(c&&c.id)act(c,z);
- if(p.rideCrest)act(p.rideCrest,'crestZone');
+ for(const z of['soul','damage','bind','orderZone','crest','gzone','automod','scouted','docked','monBox'])for(const c of[...(p[z==='crest'?'crestZone':z]||[])])if(c&&c.id)act(c,z);
  try{if(g.canFreePrison(p))add(prison(p.opp),'Free your imprisoned cards',()=>g.freePrison(p))}catch(e){}try{if(g.canMbSwap(p))add(null,'Swap with the Monster Box',()=>g.mbSwap(p))}catch(e){}
  return A}
 function deck(main,extra,start){const cards={},gzone={},ride=[];let fmt='';for(const n of main){const s=SLUG.get(n);if(!s)throw Error('unknown card '+n);cards[s]=(cards[s]||0)+1}
