@@ -29,14 +29,14 @@ local function text(p,id,s)
  return id
 end
 -- One line for the fight log (client of 30 December 2026 or newer; older clients ignore it).
-local function logline(s) for lp=0,(VG_ROOM and 1 or 0) do -- both fighters read the log in a room
+local function logline(s,card) for lp=0,(VG_ROOM and 1 or 0) do -- both fighters read the log in a room
  Duel.Hint(VG_TEXT,lp,(1<<56)|9399)
  for i=1,#s,7 do
   local v=0
   for k=0,6 do v=v|((s:byte(i+k) or 0)<<(8*k)) end
   Duel.Hint(VG_TEXT,lp,v)
  end
- Duel.Hint(VG_TEXT,lp,3<<56)
+ Duel.Hint(VG_TEXT,lp,(3<<56)|(card or 0)) -- the card a click on the line shows
  end
 end
 
@@ -174,7 +174,7 @@ local function accel(p,t)
 end
 local fighting=false
 local function step(st)
- if st.lg then for _,m in ipairs(st.lg) do logline(m) end end
+ if st.lg then for n,m in ipairs(st.lg) do logline(m,st.lc and st.lc[n]) end end
  if st.be and fighting then Duel.VgBattle(2) fighting=false end
  if st.t then active=st.t Duel.VgPhase(st.t,0) end
  if st.ph then Duel.VgPhase(active,st.ph) end
@@ -193,6 +193,14 @@ local function step(st)
  if stale and Duel.VgRefresh then Duel.VgRefresh(0,nacc[0] or 0) end
  stale=false
  gzone(#st.c>0)
+ -- Cards shown on their way to the hand (and every ticket or gift): face up for both fighters for 1.5 seconds, then the back again.
+ if st.rv then
+  for p=0,1 do
+   local t={}
+   for _,i in ipairs(st.rv) do if C[i] and C[i]:IsLocation(H) and C[i]:GetControler()==p then t[#t+1]=C[i] end end
+   if #t>0 then Duel.ConfirmCards(1-p,Group.CreateGroup(table.unpack(t))) end
+  end
+ end
  if st.en then for p=0,1 do if st.en[p+1]>=0 then Duel.Hint(VG_ENERGY,p,st.en[p+1]) end end end
  if st.ck then Duel.Hint(VG_CHECK,st.ck[1],st.ck[2]|((st.ck[3] or 0)<<32)) Duel.Hint(HINT_ZONE,st.ck[1],0) end
  if st.ba then

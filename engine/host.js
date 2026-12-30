@@ -22,9 +22,9 @@ const accels=p=>Object.keys(p.circles).map(k=>[k,+(/^A(\d+)$/.exec(k)||[])[1]]).
 // Markers per circle for the board: place (bit of the board, or 64 + number of an Accel circle) -> six bits per kind.
 const MARKS=['accel1','accel2','force1','force2','protect2','dragontree','veil','xnet'],SPOT={FL:1,VC:2,FR:3,BL:9,BC:10,BR:11,A1:0,A2:5};
 const marks=p=>{const r={};for(const k in p.circles){const at=SPOT[k]??(/^A\d+$/.test(k)?64+ +k.slice(1):-1),m=[].concat(p.circles[k].m||[]);if(at<0||!m.length)continue;let v=0;MARKS.forEach((t,i)=>{v+=Math.min(63,m.filter(x=>x===t).length)*2**(6*i)});if(v)r[at]=v}return r};
-const idx=new Map(),byIdx=[];
+const idx=new Map(),byIdx=[];/* registered cards */
 const send=q=>{let s='{cards={'+out.cards.map(c=>'{'+c+'}').join(',')+'},steps={'+out.steps.join(',')+'}'+(q?','+q:'')+'}';out={cards:[],steps:[]};process.stdout.write(s+'\n')};
-const ask=q=>new Promise(r=>{snap();answer=r;send('q='+q)});
+const ask=q=>new Promise(r=>{snap();came=[];told=[];drew=false;answer=r;send('q='+q)});
 const MZ={FL:[4,1],VC:[4,2],FR:[4,3],BL:[8,1],BC:[8,2],BR:[8,3]},AZ={A1:[4,0],A2:[4,5]};
 // Test switch: a file vanguard-engine/cheat-stride.txt starts both fighters on a grade 3 vanguard with two more grade 3 in hand (to try Stride at once). Delete the file for normal fights.
 const CHEAT=(()=>{try{return fs.readFileSync(path.join(process.cwd(),'vanguard-engine','cheat-stride.txt'),'utf8')||' '}catch(e){return ''}})();
@@ -36,10 +36,25 @@ function blips(){const wrap=(k,f)=>{const o=g[k];if(typeof o==='function')g[k]=f
  const run=async(p,x,now,go)=>{snap();const e={p,x};if(now)fxHit(e);fxS.push(e);try{return await go()}finally{snap();if(e.said)fxHit(e);const i=fxS.indexOf(e);if(i>=0)fxS.splice(i,1);if(fxQ.length)snap()}};
  wrap('runEntry',(o,a)=>run(a[0].p,a[0].u,false,()=>o(...a)));wrap('useAct1',(o,a)=>run(a[0],a[1],false,()=>o(...a)));
  wrap('playOrder',(o,a)=>run(a[0],a[1],false,()=>o(...a)))}
+// Reveals: a card that came into a hand and is named by a log line as revealed or put into the hand is shown to both fighters.
+// A drawn card is never shown. Tickets and gifts always are. Kept until the next question, because the line can follow the move.
+let came=[],told=[],drew=false;const TICKET=/^ticket-|^(gift-protect-1|god-hand|persona-shield)$/;
+// The cards a log line names, in order: from the cards of this fight, longest names first.
+const names=new Map();let named=1;
+function inLine(m,l){for(;named<byIdx.length;named++){const c=byIdx[named];if(c)names.set(D(c.x).name,c.x.id)}for(const c of l||[])if(NUM.has(c.id))names.set(c.n,c.id);if(!names.tk){names.tk=1;for(const id of NUM.keys())if(TICKET.test(id)&&DB.cards[id]&&!names.has(D({id}).name))names.set(D({id}).name,id)}
+ const r=[];let t=m;for(const nm of[...names.keys()].filter(x=>x&&t.includes(x)).sort((a,b)=>b.length-a.length)){let i;while((i=t.indexOf(nm))>=0){r.push([i,names.get(nm)]);t=t.slice(0,i)+'\u0001'.repeat(nm.length)+t.slice(i+nm.length)}}
+ return r.sort((a,b)=>a[0]-b[0])}
+function tell(m,l){const at=inLine(m,l),n=at.map(x=>x[1]);const lead=/\breveals?\b/i.exec(m);let i=0;if(lead)i=Math.max(0,at.findIndex(x=>x[0]>lead.index));
+ if(n.length){const hand=/\b(reveals?|puts?|put|goes|returns?|adds?|added|takes?)\b.*\bhand\b/i.test(m)&&!/from (the |their |your )?hand\b/i.test(m);if(hand||lead)told.push({ids:n.slice(lead?i:0),hand,own:!!lead&&/\bfrom (the |their |your )?hand\b|\(hand\)/i.test(m)})}
+ return{main:NUM.get(n[i])||0,more:lead&&n.length-i>1?n.slice(i):[]}}
+function shown(now){const r=[],at2=i=>now.get(i)&&now.get(i)[1]===2;for(const c of came)if(!c.done&&TICKET.test(c.x.id)&&at2(c.i)){c.done=true;r.push(c.i)}
+ if(logQ.some(q=>/\bdraws?\b/i.test(q.m)))drew=true;for(const t of told)for(const id of t.ids.splice(0)){let c=came.find(c=>!c.done&&c.x.id===id&&at2(c.i)&&(t.hand||!drew));if(c){c.done=true;r.push(c.i);continue}
+  if(t.own){for(const p of g.P){const x=p.hand.find(x=>x.id===id);if(x){const i=reg(x,p.i);if(i&&at2(i)&&!r.includes(i))r.push(i);break}}}else(t.wait=t.wait||[]).push(id)}
+ told=told.filter(t=>(t.ids=t.wait||[],t.wait=null,t.ids.length));return r}
 let logQ=[];let stage=2; // 0 = before rock-paper-scissors is settled, 1 = hands dealt and mulligan, 2 = vanguards face up
 const prison=p=>(p.orderZone||[]).find(x=>x&&!x.faceDown&&NUM.has(x.id)&&D(x).otag==='Prison');
 const PH={draw:1,ride:2,main:4,battle:8,end:512};
-function reg(x,p){if(!x||!x.id||x.id==='hidden')return 0;const n=NUM.get(x.id);if(!n){if(!missing.has(x.id)){missing.add(x.id);err('no VangPro 2 card for '+x.id)}return 0}
+function reg(x,p){if(!x||!x.id||x.id==='hidden')return 0;const n=NUM.get(x.id);if(!n){if(!missing.has(x.id)){missing.add(x.id);err('no VangPro 2 card for '+x.id)}return 0}if(n===GEN)return 0;/* part of the board, never a card on the table */
  let i=idx.get(x.uid);if(!i||byIdx[i].n!==n){i=byIdx.length||1;byIdx[0]=0;byIdx[i]={x,n};idx.set(x.uid,i);out.cards.push([n,p])}else byIdx[i].x=x;return i}
 function snap(){if(!g)return;const now=new Map();
  const put=(x,p,loc,seq,pos,pw,no)=>{const i=reg(x,p);if(i)now.set(i,no?[p,loc,seq,pos,0,no]:[p,loc,seq,pos,pw||0])};
@@ -54,12 +69,13 @@ function snap(){if(!g)return;const now=new Map();
  const rv=g.reveal;if(rv&&rv.card){const i=reg(rv.card,rv.p.i);if(i&&!(now.get(i)&&[4,8].includes(now.get(i)[1])))now.set(i,[rv.p.i,8,4,1,0])}
  const c=[];for(const[k,v]of now){const o=prev.get(k);if(!o||o.join()!==v.join())c.push(k+','+v.join())}
  for(const[k,v]of prev)if(!now.has(k)){const w=[v[0],32,0,4,0];now.set(k,w);if(v.join()!==w.join())c.push(k+','+w.join())}
+ for(const[k,v]of now){const o=prev.get(k);if(stage===2&&v[1]===2&&(!o||o[1]===1||o[1]===64)&&prev.size)came.push({i:k,x:byIdx[k].x})}const rvl=shown(now);
  if(c.length&&fxS.length)fxHit(fxS[fxS.length-1]);let st='';if(fxQ.length){st+='fx={'+fxQ.map(x=>`{${x}}`).join(',')+'},';fxQ=[]}for(const p of g.P){const mk=marks(p),old=p.__mk||{},ch=[];for(const k of new Set([...Object.keys(old),...Object.keys(mk)]))if(old[k]!==mk[k])ch.push(`{${k},${mk[k]||0}}`);p.__mk=mk;if(ch.length)st+=`mk${p.i}={${ch.join(',')}},`}
  for(const p of g.P){const l=accels(p),n=l.length?l[l.length-1][1]:0;const s=n+l.map(([k,no])=>{const c=p.circles[k],m=[].concat(c.m||[]);if(no<3)return'';return`,{${no},${m.includes('accel1')?1:m.includes('accel2')?2:0},${c.u?reg(c.u,p.i):0},${c.u?pw(c.u):0},${c.u&&c.u.rested?1:0}}`}).join('');if((p.__ac||'0')!==s){p.__ac=s;st+=`ac${p.i}={${s}},`}}if(g.turnNo!==lt&&g.turnP){lt=g.turnNo;st+='t='+g.turnP.i+',';lp=''}if(g.phase!==lp&&PH[g.phase]){lp=g.phase;st+='ph='+PH[lp]+','}
  const RC=p=>{const on=(p.crestZone||[]).find(x=>NUM.get(x.id)===GEN||x.id==='crest-gauge-zone'),rd=p.rideCrest;if(on)return on.id==='crest-gauge-zone'?13:(p.energy??-1)+1;return !rd?-1:rd.id==='crest-gauge-zone'?12:NUM.get(rd.id)===GEN?0:-1};const e=g.P.map(RC).join();if(snap.e!==e){snap.e=e;st+=`en={${e}},`} // -1 nothing; Energy Generator: 0 in the ride deck, 1-11 = 0-10 energy; Gauge Zone (Buddyfight): 12 in the ride deck, 13 in the crest zone
  const b=g.battle&&g.battle.A&&g.battle.T?g.battle:null;if(b!==lastBattle){if(lastBattle)st+='be=1,';lastBattle=b;for(const p of g.P){const h=b?(accels(p).find(x=>x[1]>2&&[b.A,b.T].includes(p.circles[x[0]].u))||[0,0])[1]:0;if((p.__hot||0)!==h){p.__hot=h;st+=`ah${p.i}=${h},`}}if(b){const A=reg(b.A,0),T=reg(b.T,0);if(A&&T)st+=`ba={${A},${T}},`}}
  if(rv!==lastReveal){lastReveal=rv;if(rv&&rv.card)st+=`ck={${rv.p.i},${NUM.get(rv.card.id)||0},${D(rv.card).type==='trigger'?1:0}},`}
- if(logQ.length){st+='lg={'+logQ.map(S).join(',')+'},';logQ=[]}
+ if(logQ.length){st+='lg={'+logQ.map(q=>S(q.m)).join(',')+'},lc={'+logQ.map(q=>q.n)+'},';logQ=[]}if(rvl.length)st+='rv={'+rvl+'},';
  if(st||c.length)out.steps.push('{'+st+'c={'+c.map(x=>'{'+x+'}').join(',')+'}}');prev=now}
 const pw=u=>{try{return Math.max(0,Math.min(g.eff(u).power|0,2e9))}catch(e){return 0}};
 // The prompt bar shows about sixty letters.
@@ -116,7 +132,7 @@ function deck(main,extra,start){const cards={},gzone={},ride=[];let fmt='';for(c
 async function init(l){const f=l.split('|');const[seed,c0,c1,fst]=f[0].split(' ').slice(1).map(Number);let sd=(seed>>>0)||1;Math.random=()=>{sd=(sd+0x6D2B79F5)|0;let t=Math.imul(sd^sd>>>15,1|sd);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
  const n=s=>(s||'').split(' ').filter(Boolean).map(Number);const mk=()=>[deck(n(f[1]),n(f[2]),+f[5]),deck(n(f[3]),n(f[4]),+f[6])];let dks=mk();
  {const F=dks.map(d=>d.format),w=F.includes('Premium')?'Premium':F.includes('V Premium')?'V Premium':'Standard';if(w!==FMT){boot(w);dks=mk()}}
- g=new Game(dks,['Player 1',c1?'Vanguard CPU':'Player 2'],[!!c0,!!c1],{io,ui:()=>snap(),log:()=>{}});window.__G=g;stage=fst?1:0;g.firstMode=fst?'me':'rps';/* a room already settled who goes first: fighter 0 */{const L=g.log.bind(g);g.log=(m,...r)=>{if(m&&fxS.length){const e=fxS[fxS.length-1];if(r[0]==='fx')fxHit(e);else if(!/chooses not|does not pay|no longer meets|already used|not met|cannot|failed/i.test(m))e.said=true}if(m&&logQ.length<40)logQ.push(String(m).replace(/<[^>]*>/g,'').slice(0,160));if(/ chooses to go (first|second)\.$/.test(m))stage=Math.max(stage,1);if(/ goes first\.$/.test(m)){stage=2;if(CHEAT)cheat()}return L(m,...r)}}blips();if(process.env.VGPICK)global.__g=g;
+ g=new Game(dks,['Player 1',c1?'Vanguard CPU':'Player 2'],[!!c0,!!c1],{io,ui:()=>snap(),log:()=>{}});window.__G=g;stage=fst?1:0;g.firstMode=fst?'me':'rps';/* a room already settled who goes first: fighter 0 */{const L=g.log.bind(g);g.log=(m,...r)=>{if(m&&fxS.length){const e=fxS[fxS.length-1];if(r[0]==='fx')fxHit(e);else if(!/chooses not|does not pay|no longer meets|already used|not met|cannot|failed/i.test(m))e.said=true}const res=L(m,...r);if(m&&logQ.length<40){const t=String(m).replace(/<[^>]*>/g,'').replace('a Overshield Ticket ticket','an Overshield Ticket'),e=g.logs[g.logs.length-1],w=tell(t,e&&e.cards);logQ.push({m:t.slice(0,160),n:w.main});for(const id of w.more.slice(0,12))logQ.push({m:'      > '+D({id}).name,n:NUM.get(id)})}if(/ chooses to go (first|second)\.$/.test(m))stage=Math.max(stage,1);if(/ goes first\.$/.test(m)){stage=2;if(CHEAT)cheat()}return res}}blips();if(process.env.VGPICK)global.__g=g;
  try{await g.start()}catch(e){console.error(e);send('err='+S(e.message));return}
  snap();const w=g.over&&g.over.winner?g.over.winner.i:2;send('over='+w+',why='+S(g.over&&g.over.why)+',log='+(g.logs||[]).length)}
 // "decks": the fighter's saved decks (deck/*.ydk, .sdk, .vdk, .pdk made in the Decks screen) whose cards are all Vanguard cards, each with
