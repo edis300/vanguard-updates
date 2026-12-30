@@ -1,2 +1,1 @@
-e38a23e1da3d31d9d424decc2b28d7abc5ab1d1832929b27b7e7e4d87234fddb *VangPro2-Windows.zip
 c3e74ec27c53d99a2988ca6d46e716fef89caa8aea813f805b063947de02008e *VangPro2-Source.zip

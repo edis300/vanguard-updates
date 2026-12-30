@@ -2,9 +2,9 @@
 
 An unofficial Windows Vanguard simulator based on the Project Ignis EDOPro client and its modified duel engine. Private play beta 5, 30 December 2026.
 
-**[Download the Windows build](https://github.com/edis300/vanguard-updates/raw/main/VangPro2-Windows.zip)** · [Source and build files](https://github.com/edis300/vanguard-updates/raw/main/VangPro2-Source.zip) · [Checksums](https://github.com/edis300/vanguard-updates/blob/main/SHA256SUMS.txt)
+[Source and build files](https://github.com/edis300/vanguard-updates/raw/main/VangPro2-Source.zip) · [Checksums](https://github.com/edis300/vanguard-updates/blob/main/SHA256SUMS.txt)
 
-The public Windows ZIP above is still beta 3. It cannot install new versions of the program by itself. A ZIP you got directly from the host can.
+The Windows ZIP comes directly from the host. This page holds the updates, which the game downloads by itself.
 
 ## First fight
 
@@ -33,7 +33,7 @@ Standard automatically includes one Energy Generator. On the first ride it enter
 
 ## Private Steam fight
 
-Both players need the same version of VangPro 2, their own Steam account, Steam running and signed in, and Valve's **steam_api.dll** beside **vangpro2.exe**. A ZIP you got directly from the host (**VangPro2-Windows-Steam.zip**) already has that file. The public download does not. Solo play and LAN work without Steam.
+Both players need the same version of VangPro 2, their own Steam account, Steam running and signed in, and Valve's **steam_api.dll** beside **vangpro2.exe**. A ZIP you got directly from the host (**VangPro2-Windows-Steam.zip**) already has that file. Solo play and LAN work without Steam.
 
 1. Both players sign into Steam and select **Steam Online** in VangPro 2. This is a development test using Spacewar App ID 480. Steam can show Spacewar as your activity. Leave the guest on this screen.
 2. The host chooses **Create private room**, then **Invite friend**. Select the online friend and choose **Send invite**. The guest chooses **Accept invitation** in VangPro 2.
