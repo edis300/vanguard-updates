@@ -47,6 +47,13 @@ local function isAt(c,w)
  if h or c:GetControler()~=w[1] or c:GetLocation()~=w[2] then return false end
  return (w[2]~=M and w[2]~=S) or c:GetSequence()==w[3]
 end
+-- To a pile. A unit on Accel circle 3 or later rests in the removed pile; the table is told its circle first.
+local pilePos={} -- which pile of the removed cards each card was last sent to (all four position bits and the pile bits)
+local function toPile(c,w)
+ if w[2]==R then pilePos[c]=w[4] end
+ if w[2]==R and w[6] then Duel.Hint(VG_ACCEL,w[1],(3<<56)|(w[6]<<48)) end
+ mv(c,w[1],w[2],0,w[4])
+end
 -- An empty circle to pass through: Accel or guardian for units, the check slot as a last resort.
 local function free(p)
  for _,s in ipairs{0,4} do if not at(p,M,s) then return M,s end end
@@ -61,7 +68,7 @@ local function empty(host,newHost)
   local w=W[number(u)]
   if newHost and w[2]==O then mv(u,newHost:GetControler(),O,newHost:GetSequence(),UP)
   elseif w[2]==M or w[2]==S or w[2]==O then mv(u,w[1],G,0,UP)
-  else mv(u,w[1],w[2],0,w[4]) end
+  else toPile(u,w) end
  end end
 end
 local function changeHost(p,s)
@@ -80,14 +87,15 @@ local function changeHost(p,s)
   local w=W[number(old)]
   if w[2]==O and w[3]==s then mv(old,p,O,new:GetSequence(),UP)
   elseif w[2]==M or w[2]==S or w[2]==O then aside(old,p)
-  else mv(old,w[1],w[2],0,w[4]) end
+  else toPile(old,w) end
   mv(new,p,M,s,UP)
  else empty(old) end
 end
+local shown,stale={},false -- power last given to each card; true when the screen has to read the units again
 local function place(st)
  local todo={}
  for _,x in ipairs(st.c) do
-  W[x[1]]={x[2],x[3],x[4],x[5],x[6]}
+  W[x[1]]={x[2],x[3],x[4],x[5],x[6],x[7]}
   if not isAt(C[x[1]],W[x[1]]) then todo[#todo+1]=x[1] end
  end
  if #todo>0 then for p=0,1 do changeHost(p,2) changeHost(p,4) end end
@@ -96,7 +104,7 @@ local function place(st)
  end
  pending(function(c,w) if w[2]~=M and w[2]~=S and w[2]~=O then
   if #spread(c)>0 then empty(c) end
-  mv(c,w[1],w[2],0,w[4])
+  toPile(c,w)
  end end)
  for pass=1,8 do
   local left=false
@@ -117,8 +125,13 @@ local function place(st)
   local l=w[2]
   -- G zone cards turn face up and down in place (X), like damage (R).
   if (l==M or l==S or l==R or (l==X and w[3]==1)) and isAt(c,w) then
-   if c:GetPosition()~=(w[4]&15) then Duel.VgPosition(c,w[4]) end
-   if l~=R then Duel.VgPower(c,w[5]) end
+   if c:GetPosition()~=(w[4]&15) or (l==R and pilePos[c] and pilePos[c]~=w[4]) then Duel.VgPosition(c,w[4]) end
+   if l==R then pilePos[c]=w[4] end
+   if l~=R then
+    Duel.VgPower(c,w[5])
+    if (l==M or l==S) and shown[x[1]]~=w[5] then stale=true end
+    shown[x[1]]=(l==M or l==S) and w[5] or nil
+   end
   end
  end
  if VG_CHECKED then for i,w in pairs(W) do if not isAt(C[i],w) then
@@ -145,17 +158,43 @@ local function gzone(moved)
   if gSent[p]~=m or (moved and m~=0) then gSent[p]=m Duel.Hint(VG_G_SLOTS,p,m) end
  end
 end
+-- Accel circles: how many, and for 3 and later their gift, unit, power and stand or rest. Both fighters get it.
+local nacc={}
+local function accel(p,t)
+ nacc[p]=math.min(t[1],2)
+ if t[1]>2 then Duel.Hint(VG_ACCEL,p,(5<<56)|(t[1]<<48)) end
+ for k=2,#t do
+  local x=t[k]
+  local c=C[x[3]]
+  local d=(1<<56)|(x[1]<<48)|(x[2]<<46)|(x[5]<<45)|(x[4]&0xffffffff)
+  if c and c:IsLocation(R) and c:GetControler()==p then d=d|(1<<44)|((c:GetSequence()&0xfff)<<32) end
+  Duel.Hint(VG_ACCEL,p,d)
+ end
+ Duel.Hint(VG_ACCEL,p,math.min(t[1],2)) -- last: older clients know only this one
+end
 local fighting=false
 local function step(st)
  if st.lg then for _,m in ipairs(st.lg) do logline(m) end end
  if st.be and fighting then Duel.VgBattle(2) fighting=false end
  if st.t then active=st.t Duel.VgPhase(st.t,0) end
  if st.ph then Duel.VgPhase(active,st.ph) end
- if st.ac then Duel.Hint(VG_ACCEL,st.ac%2,st.ac//2) end
+ -- An effect starts: the card's activation blip with its sound (30 frames), before anything moves.
+ if st.fx then for _,x in ipairs(st.fx) do Duel.Hint(HINT_CARD,x[1],x[2]) end end
  place(st)
+ for p=0,1 do
+  if st['mk'..p] then
+   for _,m in ipairs(st['mk'..p]) do Duel.Hint(VG_ACCEL,p,(6<<56)|(m[1]<<48)|m[2]) end
+   nacc[p]=nacc[p] or 0
+   if not st['ac'..p] then Duel.Hint(VG_ACCEL,p,nacc[p]) end -- older clients read every hint as a number of circles
+  end
+  if st['ac'..p] then accel(p,st['ac'..p]) end
+  if st['ah'..p] then Duel.Hint(VG_ACCEL,p,(4<<56)|(st['ah'..p]<<48)) end
+ end
+ if stale and Duel.VgRefresh then Duel.VgRefresh(0,nacc[0] or 0) end
+ stale=false
  gzone(#st.c>0)
  if st.en then for p=0,1 do if st.en[p+1]>=0 then Duel.Hint(VG_ENERGY,p,st.en[p+1]) end end end
- if st.ck then Duel.Hint(VG_CHECK,st.ck[1],st.ck[2]) Duel.Hint(HINT_ZONE,st.ck[1],0) end
+ if st.ck then Duel.Hint(VG_CHECK,st.ck[1],st.ck[2]|((st.ck[3] or 0)<<32)) Duel.Hint(HINT_ZONE,st.ck[1],0) end
  if st.ba then
   local a,b=C[st.ba[1]],C[st.ba[2]]
   if a:IsOnField() and b:IsOnField() then Duel.VgBattle(0,a,b) Duel.VgBattle(1) fighting=true end
@@ -198,21 +237,26 @@ local function option(p,title,labels)
  Duel.Hint(HINT_SELECTMSG,p,type(title)=="number" and title or text(p,9000,title))
  return 1+Duel.SelectOption(p,false,table.unpack(ids))
 end
-local function onTable(i) local c=C[i] return c and (c:IsLocation(H) or ((c:IsLocation(M) or c:IsLocation(S)) and not c:GetOverlayTarget())) end
+local function onTable(i) local c=C[i] return c and (c:IsLocation(H) or ((c:IsLocation(M) or c:IsLocation(S)) and not c:GetOverlayTarget()) or (c:IsLocation(R) and W[i] and W[i][6])) end
 local function fieldBit(k) if k==9 then return 1<<5 end return 1<<(k<5 and k or k+3) end -- 0 = Accel left, 9 = Accel right
 local function circle(p,keys,title)
- -- Accel circles 3 and later (keys 10+) have no place on the board: they are picked from a small menu.
+ -- Accel circles 3 and later (keys 10+) stand in their own window. The question is an option list; the
+ -- hints before it tell the game which circle each option is, so it is answered on the board or in that window.
  local more={}
  for n,k in ipairs(keys) do if k>=10 then more[#more+1]=n end end
  if #more>0 then
+  local names={[0]="Accel circle 1","Front left","Vanguard","Front right",[6]="Back left",[7]="Back center",[8]="Back right",[9]="Accel circle 2"}
   local labels={}
-  if #more<#keys then labels[1]="A circle on the board" end
-  for _,n in ipairs(more) do labels[#labels+1]="Accel circle "..(keys[n]-7) end
+  local function link(o,place) Duel.Hint(VG_ACCEL,p,(2<<56)|((o-1)<<8)|place) end
+  for n,k in ipairs(keys) do
+   labels[n]=k>=10 and "Accel circle "..(k-7) or names[k] or "Circle"
+   if k>=10 then link(n,64+k-7) else link(n,k==9 and 5 or k<5 and k or k+3) end
+  end
   labels[#labels+1]="Cancel"
+  link(#labels,2) link(#labels,255)
   local o=option(p,title or 8440,labels)
   if o==#labels then return nil end
-  if #more==#keys then return more[o] end
-  if o>1 then return more[o-1] end
+  return o
  end
  local mask=fieldBit(2) -- the vanguard cancels
  for _,k in ipairs(keys) do if k<10 then mask=mask|fieldBit(k) end end
@@ -324,6 +368,16 @@ end
 local function guard(q)
  local idx={}
  for _,x in ipairs(q.i) do idx[#idx+1]=x[1] end
+ -- Numbers for the guard panel (client of 30 December 2026 or newer; older clients end an unknown text with them).
+ if q.atk then
+  Duel.Hint(VG_TEXT,q.p,(4<<56)|(q.drv<<48)|(q.crit<<40)|q.atk)
+  Duel.Hint(VG_TEXT,q.p,(5<<56)|(q.gc<<48)|(q.nh<<47)|q.def)
+  for _,x in ipairs(q.i) do
+   local c=C[x[1]]
+   Duel.Hint(VG_TEXT,q.p,(6<<56)|(x.f<<48)|((c:GetLocation()&0xff)<<40)|((c:GetSequence()&0xff)<<32)|math.min(x.s,0x7fffffff))
+   if x.b>0 then Duel.Hint(VG_TEXT,q.p,(7<<56)|x.b) end
+  end
+ end
  local r={}
  for _,c in ipairs(select(q.p,idx,text(q.p,9000,q.t),0,#idx)) do
   for n,x in ipairs(q.i) do if C[x[1]]==c then r[#r+1]=n end end
@@ -398,22 +452,20 @@ local function play()
   for _,c in ipairs(list(Duel.GetFieldGroup(p,X,0))) do if c:GetOriginalType()&0x40~=0 then m=m|(1<<c:GetSequence()) end end
   if m~=0 then gSent[p]=m Duel.Hint(VG_G_SLOTS,p,m) end
  end
- -- First vanguard: a deck without a ride deck (V Premium, Premium) may hold several grade 0 normal units, and a room
- -- shuffles the list, so the fighter names the starter (the engine's CPU picks by card text).
+ -- First vanguard: a deck without a ride deck (V Premium, Premium) starts with the first grade 0 normal unit of the
+ -- deck list (Edis, 2026-12-30: no question before the fight). The client loads a room's list from the end, so there
+ -- the first card has the highest place; a deck of the solo menu is laid down from the start.
  for p=0,1 do if not starter[p] or starter[p]==0 then
-  local hasRide=false
+  local hasRide,best=false,nil
   for _,c in ipairs(list(Duel.GetFieldGroup(p,X,0))) do if c:GetOriginalType()&0x40==0 and c:GetOriginalLevel()&0xff==0 then hasRide=true end end
-  if not hasRide and not cpu[p] then
-   local seen,t={},{}
+  if not hasRide then
    for _,c in ipairs(list(Duel.GetFieldGroup(p,D,0))) do
-    local n=code(c)
-    if not seen[n] and c:GetOriginalType()&0x1001==1 and c:GetOriginalLevel()&0xff==0 then seen[n]=true t[#t+1]=c end
+    if c:GetOriginalType()&0x1001==1 and c:GetOriginalLevel()&0xff==0 then
+     local s=c:GetSequence()
+     if not best or (room and s>best:GetSequence()) or (not room and s<best:GetSequence()) then best=c end
+    end
    end
-   if #t==1 then starter[p]=code(t[1])
-   elseif #t>1 then
-    Duel.Hint(HINT_SELECTMSG,p,8004)
-    starter[p]=code(list(Group.CreateGroup(table.unpack(t)):Select(p,1,1,nil))[1])
-   end
+   if best then starter[p]=code(best) end
   end
  end end
  local line="init "..Duel.GetRandomNumber(1,0x7fffffff).." "..(cpu[0] and 1 or 0).." "..(cpu[1] and 1 or 0).." "..(room and 1 or 0)

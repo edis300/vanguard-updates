@@ -1,8 +1,10 @@
 # VangPro 2
 
-An unofficial Windows Vanguard simulator based on the Project Ignis EDOPro client and its modified duel engine. Private play beta 3, 30 December 2026.
+An unofficial Windows Vanguard simulator based on the Project Ignis EDOPro client and its modified duel engine. Private play beta 5, 30 December 2026.
 
 **[Download the Windows build](https://github.com/edis300/vanguard-updates/raw/main/VangPro2-Windows.zip)** · [Source and build files](https://github.com/edis300/vanguard-updates/raw/main/VangPro2-Source.zip) · [Checksums](https://github.com/edis300/vanguard-updates/blob/main/SHA256SUMS.txt)
+
+The public Windows ZIP above is still beta 3. It cannot install new versions of the program by itself. A ZIP you got directly from the host can.
 
 ## First fight
 
@@ -19,7 +21,11 @@ Without a code, **Download card art as needed** still tries the card wiki, the o
 
 ## Full effects
 
-**Vanguard vs AI**, **LAN + AI** and the **Test fight** button in the deck editor run every card effect through the rules engine in the **vanguard-engine** folder. Keep that folder beside the game. Decks pick their format by themselves. Imaginary Gift Accel: the first circle appears left of the front row, the second on the right, and later ones are chosen from a small menu when you call a unit.
+**Vanguard vs AI**, **LAN + AI** and the **Test fight** button in the deck editor run every card effect through the rules engine in the **vanguard-engine** folder. Keep that folder beside the game. Decks pick their format by themselves. Imaginary Gift Accel: the first circle appears left of the front row, the second on the right, and later ones open with the **Accel** button. Marker cards lie on their circles. Point at one to read it. The **Soul** buttons show the cards in each soul.
+
+**LAN + AI:** create the room, open **Local AI**, pick one of your own decks or **Same deck as me**, add the AI player, press **Ready** and **Start**.
+
+**Guarding:** when you are attacked, a panel shows the attack, your defence and the shield you still need, also for each trigger the attacker may check. Every card in your hand shows its shield, with an active CONT bonus included. Pick cards and press **Call to guard**. Their effects resolve, then you can call more or press **Confirm guard**. Guardians you called cannot be taken back.
 
 ## Rules since beta 2
 
@@ -27,7 +33,7 @@ Standard automatically includes one Energy Generator. On the first ride it enter
 
 ## Private Steam fight
 
-Both players need the same client and rules, separate Steam accounts and a compatible official 32-bit Steamworks **steam_api.dll** beside their own executable. Obtain the Windows x86 redistributable from the [Steamworks SDK](https://partner.steamgames.com/doc/sdk) if you have access. This build targets the flat API with SteamFriends v018, SteamUser v023 and SteamNetworkingMessages v002. The Steam library is excluded from these downloads. Solo play and LAN work independently of Steam.
+Both players need the same version of VangPro 2, their own Steam account, Steam running and signed in, and Valve's **steam_api.dll** beside **vangpro2.exe**. A ZIP you got directly from the host (**VangPro2-Windows-Steam.zip**) already has that file. The public download does not. Solo play and LAN work without Steam.
 
 1. Both players sign into Steam and select **Steam Online** in VangPro 2. This is a development test using Spacewar App ID 480. Steam can show Spacewar as your activity. Leave the guest on this screen.
 2. The host chooses **Create private room**, then **Invite friend**. Select the online friend and choose **Send invite**. The guest chooses **Accept invitation** in VangPro 2.
@@ -38,9 +44,9 @@ Private play has been exercised with two local clients and a simulated Steam ser
 
 ## Updates
 
-VangPro 2 checks this repository at launch. Wait for **Vanguard updates** under **Repositories** before joining. The game loads updated rules, card data, menu text and the rules engine (when the one in the feed is newer) from the local repository and keeps the bundled files available offline. Start with `vangpro2.exe -r` to skip fetching updates. For a new executable or core library, download and extract a fresh Windows ZIP. Keep your own decks in a separate backup.
+VangPro 2 checks this repository at launch. Wait for **Vanguard updates** under **Repositories** before joining. The game loads updated rules, card data, menu text and the rules engine (when the one in the feed is newer) from the local repository and keeps the bundled files available offline. Start with `vangpro2.exe -r` to skip fetching updates. A new version of the program itself also comes from here: the game tells you when it is downloaded, and installs it the next time you open it. Your decks, replays, settings and picture code stay as they are. Keep your own decks in a separate backup.
 
-Maintainers should commit compatible files in **script/**, **data/** and **engine/** together and update **version.txt** (and raise the number in **engine/version.txt** when the engine changes). The client runs Lua from that repository. Limit repository write access to trusted maintainers.
+Maintainers should commit compatible files in **script/**, **data/** and **engine/** together and update **version.txt** (and raise the number in **engine/version.txt** when the engine changes). Changed program files go into **client/** with the same paths as in the game folder and a higher number in **client/version.txt**. The client runs Lua and programs from that repository. Limit repository write access to trusted maintainers.
 
 ## Source and notices
 
