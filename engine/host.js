@@ -24,7 +24,12 @@ const MARKS=['accel1','accel2','force1','force2','protect2','dragontree','veil',
 const marks=p=>{const r={};for(const k in p.circles){const at=SPOT[k]??(/^A\d+$/.test(k)?64+ +k.slice(1):-1),m=[].concat(p.circles[k].m||[]);if(at<0||!m.length)continue;let v=0;MARKS.forEach((t,i)=>{v+=Math.min(63,m.filter(x=>x===t).length)*2**(6*i)});if(v)r[at]=v}return r};
 const idx=new Map(),byIdx=[];/* registered cards */
 const send=q=>{let s='{cards={'+out.cards.map(c=>'{'+c+'}').join(',')+'},steps={'+out.steps.join(',')+'}'+(q?','+q:'')+'}';out={cards:[],steps:[]};process.stdout.write(s+'\n')};
-const ask=q=>new Promise(r=>{snap();came=[];told=[];drew=false;answer=r;send('q='+q)});
+// Cards being looked at: off the engine's deck for a moment. They stay face down in the deck on the table; the fighter who is asked
+// sees all of them in the program's own window first (lk), cards a skill reveals are shown to both (lo).
+let settled=false,limbo=[],lkSeen='';
+const looks=q=>{const m=/^\{k="(?:choose|confirm)",p=(\d)/.exec(q);if(!m||!limbo.length)return q;const p=+m[1],s=limbo.join();if(s===lkSeen)return q;
+ const own=limbo.every(k=>prev.get(k)[0]===p),asked=[...q.matchAll(/\{(\d+),"/g)].some(x=>limbo.includes(+x[1]));if(!own&&!asked)return q;lkSeen=s;return q.replace(',',',lk={'+s+'},')};
+const ask=q=>new Promise(r=>{settled=!/^\{k="(choose|confirm)"/.test(q);snap();settled=false;q=looks(q);came=[];told=[];drew=false;answer=r;send('q='+q)});
 const MZ={FL:[4,1],VC:[4,2],FR:[4,3],BL:[8,1],BC:[8,2],BR:[8,3]},AZ={A1:[4,0],A2:[4,5]};
 // Test switch: a file vanguard-engine/cheat-stride.txt starts both fighters on a grade 3 vanguard with two more grade 3 in hand (to try Stride at once). Delete the file for normal fights.
 const CHEAT=(()=>{try{return fs.readFileSync(path.join(process.cwd(),'vanguard-engine','cheat-stride.txt'),'utf8')||' '}catch(e){return ''}})();
@@ -44,8 +49,8 @@ const names=new Map();let named=1;
 function inLine(m,l){for(;named<byIdx.length;named++){const c=byIdx[named];if(c)names.set(D(c.x).name,c.x.id)}for(const c of l||[])if(NUM.has(c.id))names.set(c.n,c.id);if(!names.tk){names.tk=1;for(const id of NUM.keys())if(TICKET.test(id)&&DB.cards[id]&&!names.has(D({id}).name))names.set(D({id}).name,id)}
  const r=[];let t=m;for(const nm of[...names.keys()].filter(x=>x&&t.includes(x)).sort((a,b)=>b.length-a.length)){let i;while((i=t.indexOf(nm))>=0){r.push([i,names.get(nm)]);t=t.slice(0,i)+'\u0001'.repeat(nm.length)+t.slice(i+nm.length)}}
  return r.sort((a,b)=>a[0]-b[0])}
-function tell(m,l){const at=inLine(m,l),n=at.map(x=>x[1]);const lead=/\breveals?\b/i.exec(m);let i=0;if(lead)i=Math.max(0,at.findIndex(x=>x[0]>lead.index));
- if(n.length){const hand=/\b(reveals?|puts?|put|goes|returns?|adds?|added|takes?)\b.*\bhand\b/i.test(m)&&!/from (the |their |your )?hand\b/i.test(m);if(hand||lead)told.push({ids:n.slice(lead?i:0),hand,own:!!lead&&/\bfrom (the |their |your )?hand\b|\(hand\)/i.test(m)})}
+function tell(m,l){const at=inLine(m,l),n=at.map(x=>x[1]);const skill=/\[(AUTO|ACT|CONT)\]/.test(m)/* a skill's own text only says what will happen */,lead=skill?null:/\breveals?\b/i.exec(m);let i=0;if(lead)i=Math.max(0,at.findIndex(x=>x[0]>lead.index));
+ if(n.length&&!skill){const hand=/\b(reveals?|puts?|put|goes|returns?|adds?|added|takes?)\b.*\bhand\b/i.test(m)&&!/from (the |their |your )?hand\b/i.test(m);if(hand||lead)told.push({ids:n.slice(lead?i:0),hand,own:!!lead&&/\bfrom (the |their |your )?hand\b|\(hand\)/i.test(m)})}
  return{main:NUM.get(n[i])||0,more:lead&&n.length-i>1?n.slice(i):[]}}
 function shown(now){const r=[],at2=i=>now.get(i)&&now.get(i)[1]===2;for(const c of came)if(!c.done&&TICKET.test(c.x.id)&&at2(c.i)){c.done=true;r.push(c.i)}
  if(logQ.some(q=>/\bdraws?\b/i.test(q.m)))drew=true;for(const t of told)for(const id of t.ids.splice(0)){let c=came.find(c=>!c.done&&c.x.id===id&&at2(c.i)&&(t.hand||!drew));if(c){c.done=true;r.push(c.i);continue}
@@ -68,6 +73,8 @@ function snap(){if(!g)return;const now=new Map();
   const v=p.circles.VC.u;for(const x of(v&&v.heart)||[])if(x&&x.id)put(x,i,128,2,1)}
  const rv=g.reveal;if(rv&&rv.card){const i=reg(rv.card,rv.p.i);if(i&&!(now.get(i)&&[4,8].includes(now.get(i)[1])))now.set(i,[rv.p.i,8,4,1,0])}
  const c=[];for(const[k,v]of now){const o=prev.get(k);if(!o||o.join()!==v.join())c.push(k+','+v.join())}
+ limbo=[];if(!settled&&g.turnNo===lt&&stage===2)for(const[k,v]of prev)if(v[1]===1&&!now.has(k)){now.set(k,v);limbo.push(k)}
+ const lo=[];if(limbo.length)for(const q of logQ)if(/\breveals?\b/i.test(q.m)&&!/\[(AUTO|ACT|CONT)\]/.test(q.m))for(const[,id]of inLine(q.m)){const k=limbo.find(k=>byIdx[k].x.id===id&&!lo.includes(k));if(k)lo.push(k)}if(lo.length===limbo.length&&lo.length)lkSeen=limbo.join();if(!limbo.length)lkSeen='';
  for(const[k,v]of prev)if(!now.has(k)){const w=[v[0],32,0,4,0];now.set(k,w);if(v.join()!==w.join())c.push(k+','+w.join())}
  for(const[k,v]of now){const o=prev.get(k);if(stage===2&&v[1]===2&&(!o||o[1]===1||o[1]===64)&&prev.size)came.push({i:k,x:byIdx[k].x})}const rvl=shown(now);
  if(c.length&&fxS.length)fxHit(fxS[fxS.length-1]);let st='';if(fxQ.length){st+='fx={'+fxQ.map(x=>`{${x}}`).join(',')+'},';fxQ=[]}for(const p of g.P){const mk=marks(p),old=p.__mk||{},ch=[];for(const k of new Set([...Object.keys(old),...Object.keys(mk)]))if(old[k]!==mk[k])ch.push(`{${k},${mk[k]||0}}`);p.__mk=mk;if(ch.length)st+=`mk${p.i}={${ch.join(',')}},`}
@@ -75,7 +82,7 @@ function snap(){if(!g)return;const now=new Map();
  const RC=p=>{const on=(p.crestZone||[]).find(x=>NUM.get(x.id)===GEN||x.id==='crest-gauge-zone'),rd=p.rideCrest;if(on)return on.id==='crest-gauge-zone'?13:(p.energy??-1)+1;return !rd?-1:rd.id==='crest-gauge-zone'?12:NUM.get(rd.id)===GEN?0:-1};const e=g.P.map(RC).join();if(snap.e!==e){snap.e=e;st+=`en={${e}},`} // -1 nothing; Energy Generator: 0 in the ride deck, 1-11 = 0-10 energy; Gauge Zone (Buddyfight): 12 in the ride deck, 13 in the crest zone
  const b=g.battle&&g.battle.A&&g.battle.T?g.battle:null;if(b!==lastBattle){if(lastBattle)st+='be=1,';lastBattle=b;for(const p of g.P){const h=b?(accels(p).find(x=>x[1]>2&&[b.A,b.T].includes(p.circles[x[0]].u))||[0,0])[1]:0;if((p.__hot||0)!==h){p.__hot=h;st+=`ah${p.i}=${h},`}}if(b){const A=reg(b.A,0),T=reg(b.T,0);if(A&&T)st+=`ba={${A},${T}},`}}
  if(rv!==lastReveal){lastReveal=rv;if(rv&&rv.card)st+=`ck={${rv.p.i},${NUM.get(rv.card.id)||0},${D(rv.card).type==='trigger'?1:0}},`}
- if(logQ.length){st+='lg={'+logQ.map(q=>S(q.m)).join(',')+'},lc={'+logQ.map(q=>q.n)+'},';logQ=[]}if(rvl.length)st+='rv={'+rvl+'},';
+ if(logQ.length){st+='lg={'+logQ.map(q=>S(q.m)).join(',')+'},lc={'+logQ.map(q=>q.n)+'},';logQ=[]}if(rvl.length)st+='rv={'+rvl+'},';if(lo.length)st+='lo={'+lo+'},';
  /* decks shuffled since the last look: the board plays its shuffle animation */{const sh=[];for(const p of g.P){const d=p.deck,n=d.__sh||0;if(n&&(p.__shD!==d||p.__shN!==n)&&d.length>1)sh.push(p.i);p.__shD=d;p.__shN=n}if(sh.length)st+='sh={'+sh+'},'}
  if(st||c.length)out.steps.push('{'+st+'c={'+c.map(x=>'{'+x+'}').join(',')+'}}');prev=now}
 const pw=u=>{try{return Math.max(0,Math.min(g.eff(u).power|0,2e9))}catch(e){return 0}};

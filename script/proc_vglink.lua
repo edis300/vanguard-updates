@@ -201,6 +201,12 @@ local function step(st)
    if #t>0 then Duel.ConfirmCards(1-p,Group.CreateGroup(table.unpack(t))) end
   end
  end
+ -- Cards a skill reveals from the deck: the program's own window (a single card turns over on the deck), for both fighters.
+ if st.lo then
+  local t={}
+  for _,i in ipairs(st.lo) do if C[i] and C[i]:IsLocation(D) then t[#t+1]=C[i] end end
+  if #t>0 then for p=0,1 do Duel.ConfirmCards(p,Group.CreateGroup(table.unpack(t))) end end
+ end
  if st.sh then for _,p in ipairs(st.sh) do Duel.ShuffleDeck(p) end end -- the shuffle animation (the engine has the real order)
  if st.en then for p=0,1 do if st.en[p+1]>=0 then Duel.Hint(VG_ENERGY,p,st.en[p+1]) end end end
  if st.ck then Duel.Hint(VG_CHECK,st.ck[1],st.ck[2]|((st.ck[3] or 0)<<32)) Duel.Hint(HINT_ZONE,st.ck[1],0) end
@@ -502,6 +508,12 @@ local function play()
   if r.over then
    if VG_CHECKED then Debug.Message("RESULT cards "..#C.." misplaced "..VG_CHECKED.." pileswaps "..pileSwaps) end
    Duel.Win(r.over,0xe0) return
+  end
+  -- Looking at cards of the deck: all of them in the program's own window, only for the fighter who looks.
+  if r.q.lk then
+   local t={}
+   for _,i in ipairs(r.q.lk) do if C[i] and C[i]:IsLocation(D) then t[#t+1]=C[i] end end
+   if #t>0 then Duel.ConfirmCards(r.q.p,Group.CreateGroup(table.unpack(t))) end
   end
   line="a "..table.concat(ask[r.q.k](r.q)," ")
  end
