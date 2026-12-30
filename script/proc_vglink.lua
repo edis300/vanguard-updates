@@ -89,8 +89,9 @@ local function changeHost(p,s)
    local spot
    for _,q in ipairs{0,4} do if not at(p,M,q) then spot=q break end end
    if not spot then local x=at(p,M,0) empty(x) aside(x,p) spot=0 end
+   if s==2 then Duel.Hint(VG_ACCEL,p,(7<<56)|(spot<<48)) end -- a ride: the table shows it flying to the VC
    mv(new,p,M,spot,UP)
-  end
+  elseif s==2 then Duel.Hint(VG_ACCEL,p,(7<<56)|(new:GetSequence()<<48)|1) end
   empty(old,new)
   local w=W[number(old)]
   if w[2]==O and w[3]==s then mv(old,p,O,new:GetSequence(),UP)
