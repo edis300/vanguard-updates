@@ -33,7 +33,7 @@ const ask=q=>new Promise(r=>{settled=!/^\{k="(choose|confirm)"/.test(q);snap();s
 const MZ={FL:[4,1],VC:[4,2],FR:[4,3],BL:[8,1],BC:[8,2],BR:[8,3]},AZ={A1:[4,0],A2:[4,5]};
 // Test switch: a file vanguard-engine/cheat-stride.txt starts both fighters on a grade 3 vanguard with two more grade 3 in hand (to try Stride at once). Delete the file for normal fights.
 const CHEAT=(()=>{try{return fs.readFileSync(path.join(process.cwd(),'vanguard-engine','cheat-stride.txt'),'utf8')||' '}catch(e){return ''}})();
-function cheat(){try{for(const p of g.P){const pick=f=>{const i=p.deck.findIndex(f);return i>=0?p.deck.splice(i,1)[0]:null};const v=pick(x=>D(x).grade===3&&D(x).type==='normal');if(v){const o=p.circles.VC.u;v.pi=p.i;p.circles.VC.u=v;if(o)p.soul.push(o)}for(let k=0;k<4;k++){const h=pick(x=>D(x).grade===3);if(h)p.hand.push(h)}const ac=+(/accel (\d+)/.exec(CHEAT)||[])[1]||0;/* "accel 4" in the file: four Accel II circles, a rested unit on the fourth */for(let k=1;k<=ac;k++){p.accel=k;p.circles['A'+k]={u:null,m:[/mix/.test(CHEAT)&&k%2?'accel1':'accel2']};if(k===4){const u=pick(x=>D(x).grade===1&&D(x).type==='normal');if(u){u.rested=true;p.circles.A4.u=u}}}if(/marks/.test(CHEAT)){const c=p.circles;c.VC.m.push('force1','force1');c.FL.m.push('force2');c.FR.m.push('force1','force2','force2');c.BL.m.push('protect2','protect2');c.BC.m.push('dragontree');c.BR.m.push('xnet');if(c.A3)c.A3.m.push('force1','force1')}}}catch(e){console.error(e)}}
+function cheat(){try{for(const p of g.P){const pick=f=>{const i=p.deck.findIndex(f);return i>=0?p.deck.splice(i,1)[0]:null};const v=pick(x=>D(x).grade===3&&D(x).type==='normal');if(v){const o=p.circles.VC.u;v.pi=p.i;p.circles.VC.u=v;if(o)p.soul.push(o)}for(let k=0;k<4;k++){const h=pick(x=>D(x).grade===3);if(h)p.hand.push(h)}const ac=+(/accel (\d+)/.exec(CHEAT)||[])[1]||0;/* "accel 4" in the file: four Accel II circles, a rested unit on the fourth */for(let k=1;k<=ac;k++){p.accel=k;p.circles['A'+k]={u:null,m:[/mix/.test(CHEAT)&&k%2?'accel1':'accel2']};if(k===4){const u=pick(x=>D(x).grade===1&&D(x).type==='normal');if(u){u.rested=true;p.circles.A4.u=u}}}if(/zones/.test(CHEAT)){/* garden, locked card, veil, gauge and energy at once */const t=window.VG.inst('token-blodeuwedd-garden');t.pi=p.i;p.orderZone.push(t);const n=()=>{const x=p.deck.shift();x.pi=p.i;return x};p.garden=[n(),n(),n()];p.bfg=[n(),n()];p.circles.BL.lock=n();const v=n();v.faceDown=true;p.circles.BR.veil=v;p.energy=9}if(/marks/.test(CHEAT)){const c=p.circles;c.VC.m.push('force1','force1');c.FL.m.push('force2');c.FR.m.push('force1','force2','force2');c.BL.m.push('protect2','protect2');c.BC.m.push('dragontree');c.BR.m.push('xnet');if(c.A3)c.A3.m.push('force1','force1')}}}catch(e){console.error(e)}}
 // The activation blip: every ability, [ACT] and order shows its card once, at the moment it really does something
 // (a declined "you may" stays silent). Sent as fx={card number,...} in the step that carries the first change.
 let fxQ=[];const fxS=[];const fxHit=e=>{if(e&&!e.hit){e.hit=true;const n=e.x&&NUM.get(e.x.id);if(n)fxQ.push([e.p.i,n])}};
@@ -59,17 +59,19 @@ function shown(now){const r=[],at2=i=>now.get(i)&&now.get(i)[1]===2;for(const c 
 let logQ=[];let stage=2; // 0 = before rock-paper-scissors is settled, 1 = hands dealt and mulligan, 2 = vanguards face up
 const prison=p=>(p.orderZone||[]).find(x=>x&&!x.faceDown&&NUM.has(x.id)&&D(x).otag==='Prison');
 const PH={draw:1,ride:2,main:4,battle:8,end:512};
-function reg(x,p){if(!x||!x.id||x.id==='hidden')return 0;const n=NUM.get(x.id);if(!n){if(!missing.has(x.id)){missing.add(x.id);err('no VangPro 2 card for '+x.id)}return 0}if(n===GEN)return 0;/* part of the board, never a card on the table */
+function reg(x,p){if(!x||!x.id||x.id==='hidden')return 0;const n=NUM.get(x.id);if(!n){if(!missing.has(x.id)){missing.add(x.id);err('no VangPro 2 card for '+x.id)}return 0}
  let i=idx.get(x.uid);if(!i||byIdx[i].n!==n){i=byIdx.length||1;byIdx[0]=0;byIdx[i]={x,n};idx.set(x.uid,i);out.cards.push([n,p])}else byIdx[i].x=x;return i}
 function snap(){if(!g)return;const now=new Map();
  const put=(x,p,loc,seq,pos,pw,no)=>{const i=reg(x,p);if(i)now.set(i,no?[p,loc,seq,pos,0,no]:[p,loc,seq,pos,pw||0])};
  for(const p of g.P){const i=p.i;for(const x of p.deck)put(x,i,1,0,8);for(const x of p.hand)put(x,i,stage?2:1,0,8);for(const x of p.drop)put(x,i,16,0,1);
-  for(const x of p.damage)put(x,i,32,0,x.faceUp===false?8:1);for(const x of p.bind)put(x,i,32,0,17);
-  for(const z of['removed','bfg','crestZone','automod','monBox','farm','garden','scouted','docked','regress','attached','arms'])for(const x of p[z]||[])if(x&&x.id&&NUM.get(x.id)!==GEN)put(x,i,32,0,4);
+  for(const x of p.damage)put(x,i,32,0,x.faceUp===false?8:1);for(const x of p.bind)put(x,i,32,0,17);/* position bits: vanguard_layout.h. 132 crest zone (the crests can be clicked there), 146 face-down gauge beside it, 116 a pile that belongs to an order: engaged, stationed, scouted cards, gauges; 2 face down */
+  for(const x of p.crestZone||[])if(x&&x.id)put(x,i,32,0,132);for(const z of['bfg','astralG'])for(const x of p[z]||[])if(x&&x.id)put(x,i,32,0,146);
+  for(const z of['garden','scouted','docked','regress','automod','farm','monBox'])for(const x of p[z]||[])if(x&&x.id)put(x,i,32,0,116);
+  for(const z of['removed','attached','arms'])for(const x of p[z]||[])if(x&&x.id&&NUM.get(x.id)!==GEN)put(x,i,32,0,4);
   for(const x of p.rideDeck||[])if(x&&NUM.get(x.id)!==GEN)put(x,i,64,0,8);for(const x of p.gzone||[])put(x,i,64,1,x.faceUp?1:8);
   for(const x of p.soul)put(x,i,128,2,1);p.gc.forEach((x,k)=>put(x,i,k?128:4,4,1));
   /* the order zone: top card on the circle (a Prison first), the older ones under it (36), imprisoned cards beside it (100) */const oz=(p.orderZone||[]).filter(x=>x&&NUM.has(x.id));const jail=prison(p);if(jail)oz.push(...oz.splice(oz.indexOf(jail),1));oz.forEach((x,k)=>put(x,i,k===oz.length-1?8:32,0,k===oz.length-1?1:36));for(const x of p.prisoned||[])if(x&&x.id)put(x,i,32,0,oz.length?100:4);
-  for(const k in p.circles){const c=p.circles[k];if(!MZ[k]){if(c.u)put(c.u,i,...(AZ[k]?[...AZ[k],c.u.rested?4:1,pw(c.u)]:[32,0,4,0,+k.slice(1)||0]));continue}if(c.u)put(c.u,i,...MZ[k],stage<2&&k==='VC'?2:c.u.rested?4:1,pw(c.u));for(const m of[c.mate,c.music,c.lock,c.veil])if(m&&m.id)put(m,i,32,0,4)}
+  for(const k in p.circles){const c=p.circles[k];if(!MZ[k]){if(c.u)put(c.u,i,...(AZ[k]?[...AZ[k],c.u.rested?4:1,pw(c.u)]:[32,0,4,0,+k.slice(1)||0]));continue}if(c.u)put(c.u,i,...MZ[k],stage<2&&k==='VC'?2:c.u.rested?4:1,pw(c.u));for(const m of[c.mate,c.music])if(m&&m.id)put(m,i,32,0,4);if(c.lock&&c.lock.id)put(c.lock,i,...(c.u?[32,0]:MZ[k]),2);if(c.veil&&c.veil.id)put(c.veil,i,32,0,2)}
   const v=p.circles.VC.u;for(const x of(v&&v.heart)||[])if(x&&x.id)put(x,i,128,2,1)}
  const rv=g.reveal;if(rv&&rv.card){const i=reg(rv.card,rv.p.i);if(i&&!(now.get(i)&&[4,8].includes(now.get(i)[1])))now.set(i,[rv.p.i,8,4,1,0])}
  const c=[];for(const[k,v]of now){const o=prev.get(k);if(!o||o.join()!==v.join())c.push(k+','+v.join())}
@@ -102,7 +104,7 @@ const io={
  manual:async()=>{},
  phase:async(p,ph)=>{if(p.isAI)return;for(let n=0;n<400&&!g.over;n++){const A=actions(p,ph);
   if(!A.length&&ph!=='main')return;
-  const r=await ask(`{k="${ph}",p=${p.i},i={${A.map(a=>`{${a.c?reg(a.c,p.i):0},${S(a.l)}${a.w?',w={'+a.w.map(k=>typeof k==='string'?KEY[k]??-1:k).join(',')+'}':''}}`).join(',')}}}`);
+  const r=await ask(`{k="${ph}",p=${p.i},${ph==='main'?`e=${S(g.turnNo===1?'Finish your main phase?':'Go to the battle phase?')},`:''}i={${A.map(a=>`{${a.c?reg(a.c,p.i):0},${S(a.l)}${a.w?',w={'+a.w.map(k=>typeof k==='string'?KEY[k]??-1:k).join(',')+'}':''}}`).join(',')}}}`);
   const a=A[(r[0]||0)-1];if(!a)return;g.busy=true;try{const done=await a.f(a.w?a.w[(r[1]||1)-1]:undefined);await(g.flushQ&&g.flushQ())
    ;if(done==='end')return}catch(e){console.error(e)}finally{g.busy=false}}},
  guard:async o=>{if(o.isAI)return null;const it=[];for(const c of o.hand){const d=D(c);if((d.shield>0||d.sentinel||d.gcTicket||d.order==='blitz')&&(d.type==='order'||g.canGuardWith(o,c)!==false))it.push({c,o:d.type==='order',s:d.type==='order'?0:sh(c)})}

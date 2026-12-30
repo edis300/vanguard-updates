@@ -8,6 +8,14 @@ local M,S,H,D,X,R,G,O=LOCATION_MZONE,LOCATION_SZONE,LOCATION_HAND,LOCATION_DECK,
 local UP,DOWN=POS_FACEUP_ATTACK,POS_FACEDOWN_DEFENSE
 local VG_G_SLOTS,VG_ACCEL,VG_ENERGY,VG_CHECK,VG_TEXT=210,211,212,213,214
 local GENERATOR_ID=990390019
+-- The Energy Generator is a real card once it lies in the crest zone. It needs an empty script, like the utility's own tokens.
+if not c990390019 then
+ c990390019={}
+ setmetatable(c990390019,Card)
+ c990390019.__tostring=Debug.CardToStringWrapper
+ rawset(c990390019,"__index",c990390019)
+ c990390019.initial_effect=function() end
+end
 local cpu=VG_CPU or {}
 local C,W={},{} -- card and wanted place {player,location,sequence,position,power} by engine number
 local active=0
@@ -327,7 +335,9 @@ local function ride(q)
  return {option(q.p,8011,label)-1}
 end
 -- Cards with something to do can be clicked. The vanguard opens the menu, which also
--- holds abilities of cards that are not in hand or on a circle. Finishing without a card ends the phase.
+-- holds abilities of cards that are not in hand, on a circle or in the crest zone. Finishing without a card
+-- (right click) asks first, then ends the phase.
+local function onCrest(i) local w=W[i] return w and w[2]==R and w[4]&0x80~=0 and C[i]:IsLocation(R) end
 local function main(q)
  local p=q.p
  local vc=at(p,M,2)
@@ -335,16 +345,17 @@ local function main(q)
   local of,idx={},{}
   local other={}
   for n,x in ipairs(q.i) do
-   if x[1]~=0 and onTable(x[1]) and C[x[1]]~=vc then
+   if x[1]~=0 and (onTable(x[1]) or onCrest(x[1])) and C[x[1]]~=vc then
     if not of[x[1]] then of[x[1]]={} idx[#idx+1]=x[1] end
     table.insert(of[x[1]],n)
    else other[#other+1]=n end
   end
   idx[#idx+1]=number(vc)
   local c=select(p,idx,8444,0,1)[1]
-  if not c then return {0} end
+  if not c and Duel.SelectYesNo(p,text(p,9000,q.e or "Go to the battle phase?")) then return {0} end
   local n
-  if c==vc then
+  if not c then -- keep playing
+  elseif c==vc then
    local label={}
    for k,m in ipairs(other) do label[k]=q.i[m][2] end
    label[#label+1]=8020 label[#label+1]=8090
