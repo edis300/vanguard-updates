@@ -4585,18 +4585,22 @@ const pool=Object.values(DB.cards).filter(c=>!c.dfcBack&&!c.dupOf&&!fmtErr(c)&&(
   const {el,close}=openModal(`<div id="dkm" style="display:flex;flex-direction:column;gap:8px">${cardDetailHTML(d,dk)}</div><div class="row end"><button class="pri" data-x>Close</button></div>`);
   const refresh=()=>{el.querySelector('#dkm').innerHTML=cardDetailHTML(DB.cards[id],dk);bindDetail(el,refresh);renderDecks()};
   bindDetail(el,refresh);el.querySelector('[data-x]').onclick=close;});
- $('#copyL').onclick=()=>{const t=inDeck.map(([d,k])=>`${k} ${d.wiki||d.name}`).join('\n');openModal(`<h3>Deck list</h3><textarea rows="14" class="mono">${esc(t)}</textarea><div class="row end"><button id="cp">Copy</button><button class="pri" data-x>Close</button></div>`,(el,close)=>{el.querySelector('[data-x]').onclick=close;el.querySelector('#cp').onclick=async()=>{try{await navigator.clipboard.writeText(t);el.querySelector('#cp').textContent='Copied'}catch(e){el.querySelector('textarea').select()}}})};
- $('#impL').onclick=()=>openImport(decks,DK.edit,n=>{DK.edit=n;save()});
+ $('#copyL').onclick=()=>{const t=deckToText(dk,DK.edit);openModal(`<h3>Deck list</h3><p class="mute">Copy it, then press Import list in VangPro 2 or in another copy of this game.</p><textarea rows="14" class="mono">${esc(t)}</textarea><div class="row end"><button id="cp">Copy</button><button class="pri" data-x>Close</button></div>`,(el,close)=>{el.querySelector('[data-x]').onclick=close;el.querySelector('#cp').onclick=async()=>{try{await navigator.clipboard.writeText(t);el.querySelector('#cp').textContent='Copied'}catch(e){el.querySelector('textarea').select()}}})};
+ $('#impL').onclick=()=>openImport(decks,DK.edit,n=>{DK.edit=n;save()});if(window.__impPending){const t=window.__impPending;window.__impPending=null;impRead(t,decks,DK.edit,n=>{DK.edit=n;save()},()=>{})}
 }
 /* =================== deck importer: reads any deck text (ChatGPT tables, bullets, "4 Name", "Name x4") and finds the closest card names (app_patch147) =================== */
 const IMP_HINT=/^(?:starter|starting vanguard|first vanguard|fv|sentinel|perfect guard|perfect guardian|pg|quintet wall|critical|crit|draw|stand|heal|front|over|g[ -]?guardian|stride|g unit|normal|copies|copy|key card|errata(?:ed)?|main|boss|optional)(?:\s*(?:trigger|unit|card)s?)?(?:\s*[\/,+&]\s*.*)?$/i;
 function impHint(h,o){const t=String(h||'').trim();if(!t||!IMP_HINT.test(t))return false;const l=t.toLowerCase();
  if(/^(starter|starting|first vanguard|fv)/.test(l))o.starter=true;const tr=l.match(/^(crit|draw|stand|heal|front|over)/);if(tr)o.trigger=tr[1]==='crit'?'critical':tr[1];if(/^(sentinel|perfect|pg|quintet)/.test(l))o.sentinel=true;if(/^(g[ -]?guardian|stride|g unit)/.test(l))o.g=true;return true}
 function parseDeckText(text){
- const out=[];let title='',sec={g:null,grade:null,ride:false};
+ const out=[];let fmt='',clan='',title='',sec={g:null,grade:null,ride:false};
  for(const raw of String(text||'').split(/\r?\n/)){
   let ln=raw.replace(/[*_`]{2,}|`/g,'').replace(/\u00a0/g,' ').replace(/^\s*[#>]+\s*/,'').replace(/^\s*(?:[-•·●▪–—*]|\[[ x]?\])\s+/i,'').trim();
   if(/^\|?[\s:|-]+\|?$/.test(ln))continue;ln=ln.replace(/^\|\s*|\s*\|$/g,'');if(!ln)continue;
+  {const h=ln.match(/^(deck|format|clan|nation|buddy monster)\s*:\s*(.+)$/i);if(h){const k=h[1].toLowerCase(),v=h[2].trim();
+    if(k==='deck'&&!/^\d+\s*(?:cards?)?$/i.test(v)){if(!title)title=v}else if(k==='format')fmt=/standard|^d\b/i.test(v)?'Standard':/^v\b|v[ -]?(?:premium|series)/i.test(v)?'V Premium':/premium/i.test(v)?'Premium':'';else if(k==='clan'||k==='nation')clan=v;
+    else if(k==='buddy monster'){const t=v.match(/^(.*?)\s*\[#([^\]\s]+)\]$/);out.push({q:1,nm:t?t[1]:v,line:raw.trim(),g:null,grade:null,trigger:null,sentinel:false,starter:false,ride:false,buddy:true,id:t?t[2]:undefined})}continue}
+   const t=ln.match(/^[x×]?\s*(\d{1,2})\s*[x×]?\s+(.*?)(\s*\(starter\))?\s*\[#([^\]\s]+)\]$/i);if(t){if(+t[1]&&+t[1]<=16)out.push({q:+t[1],nm:t[2],line:raw.trim(),g:sec.g,grade:null,trigger:null,sentinel:false,starter:!!t[3],ride:sec.ride,id:t[4]});continue}}
   const cells=ln.split(/\t+|\s*\|\s*/).map(x=>x.trim()).filter(Boolean);const o={};let q=0,nm='';
   if(cells.length>1&&/^\d{1,2}\s*[x×]?$/i.test(cells[0])){q=parseInt(cells[0]);nm=cells[1];cells.slice(2).forEach(h=>impHint(h,o))}
   else if(cells.length>1&&/^[x×]?\s*\d{1,2}$/i.test(cells[1])){q=parseInt(cells[1].replace(/\D/g,''));nm=cells[0];cells.slice(2).forEach(h=>impHint(h,o))}
@@ -4608,7 +4612,7 @@ function parseDeckText(text){
    if(ln.length<70){const h=ln.toLowerCase();let hit=false;
     if(/^ride deck/.test(h)){sec={g:false,grade:null,ride:true};hit=true}
     else if(/^main deck/.test(h)){sec={g:false,grade:null,ride:false};hit=true}
-    else if(/^(g[ -]?(?:zone|deck|units?|guardians?)|strides?|generation)\b/.test(h)){sec={g:true,grade:null,ride:false};hit=true}
+    else if(/^(g[ -]?(?:zone|deck|units?|guardians?)|strides?|generation|special moves?|weapons?(?: deck)?)\b/.test(h)){sec={g:true,grade:null,ride:false};hit=true}
     else if(/^(?:grade|g)\s*\d/.test(h)){sec={g:+h.match(/\d/)[0]>=4?true:(sec.ride?false:false),grade:+h.match(/\d/)[0],ride:sec.ride};hit=true}
     else if(/^(?:triggers?|starter|first vanguard|sentinels?|normal units?|qty|quantity)\b/.test(h)){hit=true;if(/^trigger|^starter|^first/.test(h))sec={g:false,grade:0,ride:false}}
     if(!title&&!hit&&!out.length&&/[a-z]{3}/i.test(ln))title=ln}
@@ -4617,49 +4621,73 @@ function parseDeckText(text){
   for(let k=0;k<3;k++){const m=nm.match(/^(.*\S)\s*[([]([^()[\]]+)[)\]]\s*$/)||nm.match(/^(.*\S)\s+[–—-]\s*([^–—]+)$/);if(!m||!impHint(m[2],o))break;nm=m[1]}
   nm=nm.replace(/[\s,;:.–—-]+$/,'').trim();if(!/[\p{L}]{2}/u.test(nm)||q>16)continue;
   out.push({q,nm,line:raw.trim(),g:o.g!==undefined?o.g:sec.g,grade:o.grade!==undefined?o.grade:sec.grade,trigger:o.trigger||null,sentinel:!!o.sentinel,starter:!!o.starter,ride:sec.ride})}
- return{title:title.slice(0,60),lines:out}}
+ return{title:title.slice(0,60),lines:out,format:fmt,clan}}
 const impWords=s=>String(s||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/['’]s\b/g,'s').split(/[^a-z0-9]+/).filter(w=>w&&!['the','of','a','an','and','in','to'].includes(w));
 function impGrams(s){const m=new Map();for(let i=0;i<s.length-1;i++){const g=s.slice(i,i+2);m.set(g,(m.get(g)||0)+1)}return m}
 function impDice(a,b){if(a===b)return 1;if(a.length<2||b.length<2)return 0;const A=impGrams(a),B=impGrams(b);let n=0;for(const[g,k]of A)n+=Math.min(k,B.get(g)||0);return 2*n/(a.length+b.length-2)}
-function impIndex(){const L=Object.values(DB.cards).filter(c=>fmtOf(c)===FORMAT&&!c.dfcBack&&!c.dupOf&&!isToken(c.id)&&c.source!=='placeholder').map(c=>({c,names:[...new Set([c.name,c.wiki,...akaOf(c),...(Array.isArray(c.thai)?[]:[])].filter(Boolean))].map(n=>({n,k:qNorm(n),w:impWords(n)}))}));
+function impIndex(F=FORMAT){const L=Object.values(DB.cards).filter(c=>fmtOf(c)===F&&!c.dfcBack&&!c.dupOf&&!isToken(c.id)&&c.source!=='placeholder').map(c=>({c,names:[...new Set([c.name,c.wiki,...akaOf(c),...(Array.isArray(c.thai)?[]:[])].filter(Boolean))].map(n=>({n,k:qNorm(n),w:impWords(n)}))}));
  const df=new Map();for(const e of L)for(const w of new Set(e.names.flatMap(x=>x.w)))df.set(w,(df.get(w)||0)+1);const N=L.length||1;return{L,wt:w=>Math.log(1+N/((df.get(w)||0)+1))}}
 // how well two names fit: rare words count most; small spelling differences inside a word are allowed
 function impScore(q,x,wt){if(q.k===x.k)return 1;const one=(A,B)=>{let s=0,t=0;for(const a of A){const v=wt(a);t+=v;let b=0;for(const y of B){const d=a===y?1:(a.length>3&&y.length>3?impDice(a,y):0);if(d>b)b=d}s+=v*(b>=.5?b:0)}return t?s/t:0};
  const r=one(q.w,x.w),p=one(x.w,q.w);const f=r+p?2*r*p/(r+p):0;let s=.35*impDice(q.k,x.k)+.65*f;if(q.k.length>5&&x.k.includes(q.k)||r>.97&&q.w.length)s=Math.max(s,.8+.1*p);else if(x.k.length>7&&q.k.includes(x.k))s=Math.max(s,.78);return Math.min(s,.97)}
 function matchDeckLine(l,clan,ix){const q={k:qNorm(l.nm),w:impWords(l.nm)};const okClan=c=>c.clan===clan||c.clan2===clan||ANY_CLAN.includes(c.clan)||natOK(c,clan);
- const res=[];for(const e of ix.L){let s=0;for(const x of e.names)s=Math.max(s,impScore(q,x,ix.wt));if(s<.3)continue;const exact=s===1,c=e.c;let b=s;if(!okClan(c))b-=.3;
+ const res=[];for(const e of ix.L){let s=0;for(const x of e.names)s=Math.max(s,impScore(q,x,ix.wt));if(s<.3)continue;const exact=s===1,c=e.c;let b=s+(exact?.5:0);if(!okClan(c))b-=.3;
   if(l.g!==null)b+=(!!c.gunit===l.g)?.03:-.2;if(l.grade!==null&&!c.gunit)b+=c.grade===l.grade?.05:-.12;if(l.trigger)b+=c.trigger===l.trigger?.07:-.12;else if(l.grade===0&&!l.starter&&l.trigger===null)b+=0;if(l.sentinel)b+=c.sentinel?.06:-.06;if(l.starter)b+=c.grade===0&&c.type!=='trigger'?.05:-.1;
   res.push({c,s:b,exact})}
  res.sort((a,b)=>b.s-a.s||a.c.name.localeCompare(b.c.name));return res.slice(0,7)}
 function impClan(text,lines,ix,cur){const t=String(text||'').toLowerCase();const L=fmtClans();const named=L.filter(c=>t.includes(c.toLowerCase())).sort((a,b)=>t.indexOf(a.toLowerCase())-t.indexOf(b.toLowerCase()));
  const n=new Map();const by=new Map();for(const e of ix.L)for(const x of e.names)if(!by.has(x.k))by.set(x.k,e.c);for(const l of lines){const c=by.get(qNorm(l.nm));if(c&&L.includes(c.clan)&&!ANY_CLAN.includes(c.clan))n.set(c.clan,(n.get(c.clan)||0)+l.q)}
  const top=[...n].sort((a,b)=>b[1]-a[1])[0];if(top&&(top[1]>=8||!named.length))return top[0];if(named.length)return named[0];return cur}
-function readDeckText(text,cur){const p=parseDeckText(text),ix=impIndex(),clan=impClan(text,p.lines,ix,cur);
- const rows=p.lines.map(l=>{const m=matchDeckLine(l,clan,ix);const t=m[0];let st='none';if(t&&t.exact&&t.s>.6)st='exact';else if(t&&t.s>=.62&&(!m[1]||t.s-m[1].s>=.04))st='close';else if(t&&t.s>=.42)st='check';
+function readDeckText(text,cur){const p=parseDeckText(text),ix=impIndex(),clan=(p.clan&&[...fmtClans(),...ANY_CLAN,...new Set(Object.values(DB.cards).filter(c=>fmtOf(c)===FORMAT).map(c=>c.clan))].find(c=>c&&c.toLowerCase()===p.clan.toLowerCase()))||impClan(text,p.lines,ix,cur);
+ const rows=p.lines.map(l=>{const own=l.id&&DB.cards[l.id];const m=own&&fmtOf(own)===FORMAT?[{c:own,s:2,exact:true}]:matchDeckLine(l,clan,ix);const t=m[0];let st='none';if(t&&t.exact&&t.s>.6)st='exact';else if(t&&t.s>=.62&&(!m[1]||t.s-m[1].s>=.04))st='close';else if(t&&t.s>=.42)st='check';
   let note='';if(st!=='exact'){const o=findByAnyName1(l.nm.toLowerCase(),Object.values(DB.cards).filter(c=>fmtOf(c)!==FORMAT));if(o)note=`"${o.name}" is a ${FORMAT_NAME[fmtOf(o)]||fmtOf(o)} card`}
   return{...l,m,st,pick:st==='none'?'':t.c.id,note}});return{title:p.title,clan,rows}}
 // build the deck object from the rows (pick = card id or '' = leave out)
 function rowsToDeck(r){const dk={clan:r.clan,starter:'',cards:{}};if(FORMAT==='Standard')dk.format='Standard';else if(FORMAT==='Premium'){dk.format='Premium';dk.gdeck={}}const bad=[];
- for(const w of r.rows){if(!w.pick)continue;const c=DB.cards[w.pick];if(w.ride&&FORMAT==='Standard'&&(dk.ride=dk.ride||[null,null,null,null])&&rideSlot(c,dk)>=0){const sl=rideSlot(c,dk);if(!dk.ride[sl]){dk.ride[sl]=c.id;dk.crest='energy-generator';if(sl===0)dk.starter=c.id;if(w.q<2)continue;}}
+ for(const w of r.rows){if(!w.pick)continue;const c=DB.cards[w.pick];if(w.buddy){if(bfBuddyOK(c,dk))dk.buddy=c.id;else bad.push(`${c.name}: not a Buddy Monster for this deck`);continue}if(w.ride&&FORMAT==='Standard'&&(dk.ride=dk.ride||[null,null,null,null])&&rideSlot(c,dk)>=0){const sl=rideSlot(c,dk);if(!dk.ride[sl]){dk.ride[sl]=c.id;dk.crest='energy-generator';if(sl===0)dk.starter=c.id;if(w.q<2)continue;}}
   let n=0,why='';for(let i=0;i<w.q-(dk.ride&&w.ride&&dk.ride.includes(c.id)?1:0);i++){why=addBlock(dk,c.id);if(why)break;if(c.gunit){dk.gdeck=dk.gdeck||{};dk.gdeck[c.id]=(dk.gdeck[c.id]||0)+1}else dk.cards[c.id]=(dk.cards[c.id]||0)+1;n++}
   if(why)bad.push(`${c.name}: only ${n} of ${w.q} (${why})`);if(w.starter&&c.grade===0&&c.type!=='trigger'&&!dk.starter)dk.starter=c.id}
  if(!dk.starter)dk.starter=Object.keys(dk.cards).find(id=>DB.cards[id].grade===0&&DB.cards[id].type!=='trigger')||'';return{dk,bad}}
 function openImport(decks,cur,done){
- openModal(`<h3>Import deck list</h3><p class="mute">Paste any deck text: a ChatGPT answer, a table, or lines like "4 Card Name". Short or slightly wrong names are matched to the closest card, and you check them before the deck is made.</p><textarea rows="12" class="mono" id="imp"></textarea><div class="row"><input type="file" id="impF" accept=".txt,.md,.csv,text/plain" style="max-width:100%"></div><div class="row end"><button data-x>Cancel</button><button class="pri" id="go">Read list</button></div>`,(el,close)=>{
+
+ openModal(`<h3>Import deck list</h3><p class="mute">Paste any deck text: a list copied from VangPro 2, a ChatGPT answer, a table, or lines like "4 Card Name". The format is found by itself. Short or slightly wrong names are matched to the closest card, and you check them before the deck is made.</p><textarea rows="12" class="mono" id="imp"></textarea><div class="row"><input type="file" id="impF" accept=".txt,.md,.csv,text/plain" style="max-width:100%"></div><div class="row end"><button data-x>Cancel</button><button class="pri" id="go">Read list</button></div>`,(el,close)=>{
   el.querySelector('[data-x]').onclick=close;el.querySelector('#impF').onchange=async e=>{const f=e.target.files[0];if(f)el.querySelector('#imp').value=await f.text()};
-  el.querySelector('#go').onclick=()=>{const t=el.querySelector('#imp').value;const r=readDeckText(t,decks[cur].clan);if(!r.rows.length){alertBox('No cards found. Each card needs a number, for example "4 Card Name".');return}close();impReview(r,decks,cur,done)}})}
+  el.querySelector('#go').onclick=()=>impRead(el.querySelector('#imp').value,decks,cur,done,close)})}
 function impReview(r,decks,cur,done){
  const TAG={exact:['found','var(--ok)'],close:['close match','#c98a00'],check:['please check','var(--acc)'],none:['not found','var(--acc)']};const rank={none:0,check:1,close:2,exact:3};const ord=r.rows.map((w,i)=>i).sort((a,b)=>rank[r.rows[a].st]-rank[r.rows[b].st]||a-b);
  const cnt=k=>r.rows.filter(w=>w.st===k).length;let nm=(r.title||r.clan+' deck').replace(/\s+/g,' ').trim(),i=2;const base=nm;while(decks[nm])nm=base+' '+i++;
  const opt=(w,k)=>w.m.map(x=>`<option value="${x.c.id}" ${x.c.id===w.pick?'selected':''}>${esc(x.c.name)} · G${x.c.grade}${x.c.trigger?' '+esc(x.c.trigger):''}${x.c.clan!==r.clan?' · '+esc(x.c.clan):''}</option>`).join('');
- openModal(`<h3>Check the cards</h3><p class="mute">${esc(r.clan)} · ${cnt('exact')} found, ${cnt('close')} close, ${cnt('check')+cnt('none')} to check. Change a card in its list, or pick another by typing its name.</p><div id="impRows" style="max-height:52vh;overflow:auto;display:grid;gap:6px">${ord.map(k=>{const w=r.rows[k],t=TAG[w.st];return`<div class="improw" data-k="${k}" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:8px;align-items:center;border-bottom:1px solid var(--line);padding-bottom:6px"><div><b>${w.q}×</b> ${esc(w.nm)}<br><small style="color:${t[1]};font-weight:700">${t[0]}</small>${w.note?`<small class="mute"> · ${esc(w.note)}</small>`:''}</div><div style="display:grid;gap:4px"><select data-s style="min-width:0;width:100%">${opt(w,k)}<option value="" ${w.pick?'':'selected'}>— leave out —</option></select>${w.st==='exact'?'':`<input data-f placeholder="or type a card name" style="min-width:0;width:100%">`}</div></div>`}).join('')}</div>
+ openModal(`<h3>Check the cards</h3><p class="mute">${FORMAT_NAME[FORMAT]} · ${esc(r.clan)} · ${cnt('exact')} found, ${cnt('close')} close, ${cnt('check')+cnt('none')} to check. Change a card in its list, or pick another by typing its name.</p><div id="impRows" style="max-height:52vh;overflow:auto;display:grid;gap:6px">${ord.map(k=>{const w=r.rows[k],t=TAG[w.st];return`<div class="improw" data-k="${k}" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:8px;align-items:center;border-bottom:1px solid var(--line);padding-bottom:6px"><div><b>${w.q}×</b> ${esc(w.nm)}<br><small style="color:${t[1]};font-weight:700">${t[0]}</small>${w.note?`<small class="mute"> · ${esc(w.note)}</small>`:''}</div><div style="display:grid;gap:4px"><select data-s style="min-width:0;width:100%">${opt(w,k)}<option value="" ${w.pick?'':'selected'}>— leave out —</option></select>${w.st==='exact'?'':`<input data-f placeholder="or type a card name" style="min-width:0;width:100%">`}</div></div>`}).join('')}</div>
  <div class="row" style="margin-top:8px"><label><input type="radio" name="impT" value="new" checked> New deck</label><input id="impN" value="${esc(nm)}" style="flex:1;min-width:0"><label><input type="radio" name="impT" value="cur"> Replace "${esc(cur)}"</label></div><div class="row end"><button data-x>Cancel</button><button class="pri" id="go2">Make deck</button></div>`,(el,close)=>{
   el.querySelector('[data-x]').onclick=close;
   el.querySelectorAll('.improw').forEach(d=>{const w=r.rows[+d.dataset.k],s=d.querySelector('[data-s]'),f=d.querySelector('[data-f]');s.onchange=()=>{w.pick=s.value};
    if(f)f.oninput=()=>{if(f.value.trim().length<3)return;const m=matchDeckLine({nm:f.value,g:null,grade:null,trigger:null},r.clan,r.ix||(r.ix=impIndex()));if(!m.length)return;w.m=m;w.pick=m[0].c.id;s.innerHTML=opt(w)+'<option value="">— leave out —</option>'}});
   el.querySelector('#go2').onclick=()=>{const rep=el.querySelector('[name=impT][value=cur]').checked;let n=rep?cur:(el.querySelector('#impN').value.trim()||'Imported deck');if(!rep){const b=n;let j=2;while(decks[n])n=b+' '+j++}
    const{dk,bad}=rowsToDeck(r);if(rep&&decks[cur].sleeve)dk.sleeve=decks[cur].sleeve;decks[n]=dk;close();done(n);const out=r.rows.filter(w=>!w.pick).map(w=>w.nm);const msg=[...(out.length?['Left out: '+out.join('; ')]:[]),...bad];if(msg.length)alertBox(msg.join('\n'))}})}
-if(typeof window!=='undefined')window.__imp={parseDeckText,readDeckText,rowsToDeck,validate:d=>validate(d)};
+/* =================== deck lists between games (app_patch361): finds the list's format, and writes a deck as text that can be read back exactly. VangPro 2 uses the same functions (vanguard-engine/decklist.js) =================== */
+const impKeys=c=>[...new Set([c.name,c.wiki,...akaOf(c)].filter(Boolean).map(qNorm).filter(Boolean))];
+const impCards=()=>Object.values(DB.cards).filter(c=>!c.dfcBack&&!isToken(c.id)&&c.source!=='placeholder');
+// "Format: ..." in the text decides; otherwise the format that knows most of the names. A tie stays in the open format.
+function impFormat(p){if(p.format)return p.format;const ALL=[FORMAT,...['Standard','V Premium','Premium'].filter(f=>f!==FORMAT)];let S={},total=0;for(const f of ALL)S[f]=0;
+ const by=new Map();for(const c of impCards())for(const k of impKeys(c)){if(!by.has(k))by.set(k,new Set());by.get(k).add(fmtOf(c))}
+ for(const l of p.lines){total+=l.q;if(l.id&&DB.cards[l.id])S[fmtOf(DB.cards[l.id])]+=l.q;else for(const f of by.get(qNorm(l.nm))||[])S[f]+=l.q}
+ if(Math.max(...Object.values(S))<total*.6)for(const f of ALL){const ix=impIndex(f);S[f]=0;for(const l of p.lines){const q={k:qNorm(l.nm),w:impWords(l.nm)};let b=0;for(const e of ix.L)for(const x of e.names){const s=impScore(q,x,ix.wt);if(s>b)b=s}S[f]+=l.q*b}}
+ if(p.lines.some(l=>l.ride))S.Standard+=.5;else if(p.lines.some(l=>l.g))S.Premium+=.5;
+ return ALL.reduce((a,f)=>S[f]>S[a]+1e-6?f:a,ALL[0])}
+// Every line is read back while writing. A name that would not find this very card (two cards share it) also gets its id: "4 Name [#id]".
+function deckToText(dk,name){const F=dk.format||FORMAT,by=new Map();for(const c of impCards())if(fmtOf(c)===F)for(const k of impKeys(c))by.set(k,by.has(k)&&by.get(k)!==c.id?0:c.id);
+ const line=(id,q,st)=>{const c=DB.cards[id];if(!c)return null;const n=c.wiki||c.name,s=st?' (Starter)':'',t=`${q} ${n}${s}`,r=parseDeckText(t).lines[0];return r&&r.q===q&&by.get(qNorm(r.nm))===id&&r.starter===!!st&&!r.trigger&&!r.sentinel&&r.g===null?t:`${q} ${n}${s} [#${id}]`};
+ const sort=o=>Object.entries(o||{}).filter(([id])=>DB.cards[id]).sort((a,b)=>DB.cards[a[0]].grade-DB.cards[b[0]].grade||DB.cards[a[0]].name.localeCompare(DB.cards[b[0]].name));
+ const out=[`Deck: ${name||dk.clan||'Deck'}`,`Format: ${FORMAT_NAME[F]||F}`];if(dk.clan)out.push(`Clan: ${dk.clan}`);const ride=(dk.ride||[]).filter(id=>id&&DB.cards[id]);
+ if(ride.length)out.push('','Ride deck',...ride.map(id=>line(id,1)));if(dk.buddy&&DB.cards[dk.buddy])out.push(`Buddy Monster: ${DB.cards[dk.buddy].wiki||DB.cards[dk.buddy].name} [#${dk.buddy}]`);
+ out.push('','Main deck',...sort(dk.cards).map(([id,q])=>line(id,q,F!=='Standard'&&id===dk.starter)));const g=sort(dk.gdeck);if(g.length)out.push('','G zone',...g.map(([id,q])=>line(id,q)));
+ return out.filter(x=>x!==null).join('\n')}
+function impRead(t,decks,cur,done,close){const p=parseDeckText(t);if(!p.lines.length){alertBox('No cards found. Each card needs a number, for example "4 Card Name".');return}
+ const F=impFormat(p);if(F!==FORMAT){let ok=false;try{ok=window.parent!==window&&typeof window.parent.fmtImport==='function'}catch(e){}
+  if(!ok){alertBox(`This is a ${FORMAT_NAME[F]} deck. Open the game in ${FORMAT_NAME[F]} and import it there.`);return}close();window.parent.fmtImport(F,t);return}
+ const r=readDeckText(t,(decks[cur]||{}).clan);close();impReview(r,decks,cur,done)}
+if(typeof window!=='undefined')window.__impOpen=t=>{window.__impPending=t;go('decks')};
+if(typeof window!=='undefined')window.__imp={parseDeckText,readDeckText,rowsToDeck,impFormat,deckToText,validate:d=>validate(d)};
 function autoBuild(clan,flag){
  let real=Object.values(DB.cards).filter(c=>(c.clan===clan||c.clan2===clan)&&c.source!=='placeholder'&&fmtOf(c)===FORMAT&&!c.gunit&&!c.dfcBack&&!c.dupOf&&!isToken(c.id)&&c.type!=='order'&&c.type!=='token');const k=clan==='Granblue'?'gb':'ge';const std=FORMAT==='Standard';let bfF=null;
  if(std&&clan==='Buddyfight'){const isF=c=>(c.race||'').split(/\s*,\s*/).includes('Flag'),W=c=>BFW[c.id]||[],own=f=>real.filter(c=>!isF(c)&&W(c).includes(f.name)).length;const fl=real.filter(isF);bfF=fl.find(c=>c.id===flag)||fl.sort((a,b)=>own(b)-own(a)||a.id.localeCompare(b.id))[0]||null;if(bfF)real=real.filter(c=>c!==bfF&&!isF(c)&&(W(c).includes('Generic')||W(c).includes(bfF.name)))}
