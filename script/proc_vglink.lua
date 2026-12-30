@@ -199,6 +199,19 @@ local function step(st)
   if st['ac'..p] then accel(p,st['ac'..p]) end
   if st['ah'..p] then Duel.Hint(VG_ACCEL,p,(4<<56)|(st['ah'..p]<<48)) end
  end
+ -- Critical, shield and (for orders standing as units) power of the units. Older programs do not know these kinds and skip them.
+ if st.cr then
+  for _,x in ipairs(st.cr) do
+   local c,w=C[x[1]],W[x[1]]
+   local l,spot=w and w[2]
+   if l==M then spot=w[3] elseif l==S then spot=8+w[3] elseif l==R and w[6] then spot=64+w[6] end
+   if spot and isAt(c,w) then
+    Duel.Hint(VG_ACCEL,w[1],(8<<56)|(spot<<48)|(math.min(x[2],255)<<40)|(x[5]<<32)|x[3])
+    if x[5]&1~=0 then Duel.Hint(VG_ACCEL,w[1],(9<<56)|(spot<<48)|x[4]) end
+   end
+  end
+  for p=0,1 do Duel.Hint(VG_ACCEL,p,nacc[p] or 0) end
+ end
  if stale and Duel.VgRefresh then Duel.VgRefresh(0,nacc[0] or 0) end
  stale=false
  gzone(#st.c>0)
@@ -387,8 +400,17 @@ local function battle(q)
   local a=select(q.p,idx,8446,0,1)[1]
   if not a then return {0} end
   for n,x in ipairs(q.i) do if C[x[1]]==a then
-   local t=select(q.p,x.w,8447,0,1)[1]
-   if t then for k,i in ipairs(x.w) do if C[i]==t then return {n,k} end end end
+   -- The boost comes first, then the target. Leaving the target question starts over.
+   local boost,to=0,x.w
+   for j,b in ipairs(x.b or {}) do
+    if Duel.SelectYesNo(q.p,text(q.p,9000,b[1])) then
+     boost=j
+     if b.v>0 then to={x.w[b.v]} end -- this one only boosts attacks on the vanguard
+     break
+    end
+   end
+   local t=select(q.p,to,8447,0,1)[1]
+   if t then for k,i in ipairs(x.w) do if C[i]==t then return {n,k,boost} end end end
   end end
  end
 end
@@ -444,6 +466,17 @@ local function savedMenu()
 end
 local function menu()
  cpu[1]=not VG_TWO -- the test runner can answer for both fighters
+ if VG_AUTO then -- a test fight without anyone at the screen: both decks given, both fighters play by themselves
+  cpu[0]=true cpu[1]=true
+  for p=0,1 do
+   local d=VG_AUTO[p+1]
+   starter[p]=d.starter
+   for _,n in ipairs(d.main) do Debug.AddCard(n,p,p,D,0,DOWN) end
+   for _,n in ipairs(d.extra) do Debug.AddCard(n,p,p,X,0,DOWN) end
+  end
+  Debug.ReloadFieldEnd()
+  return
+ end
  if not VG_CHECKED and savedMenu() then return end -- the test runner keeps the numbered deck menu below
  for p=0,1 do
   local fmt
