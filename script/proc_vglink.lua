@@ -388,7 +388,7 @@ local function choose(q)
  while #r<q.max and #left>0 do
   local names={}
   for k,n in ipairs(left) do names[k]=q.i[n][2] end
-  if #r>=q.min then names[#names+1]=8481 end
+  if #r>=q.min then names[#names+1]=#r>0 and "That is all" or "No, choose nothing" end
   local k=option(q.p,q.t,names)
   if not left[k] then break end
   r[#r+1]=table.remove(left,k)
