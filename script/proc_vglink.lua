@@ -246,8 +246,8 @@ local function step(st)
    local l,spot=w and w[2]
    if l==M then spot=w[3] elseif l==S then spot=8+w[3] elseif l==R and w[6] then spot=64+w[6] end
    if spot and isAt(c,w) then
+    Duel.Hint(VG_ACCEL,w[1],(9<<56)|(spot<<48)|x[4]) -- the power first: critical and shield make the numbers visible
     Duel.Hint(VG_ACCEL,w[1],(8<<56)|(spot<<48)|(math.min(x[2],255)<<40)|(x[5]<<32)|x[3])
-    if x[5]&1~=0 then Duel.Hint(VG_ACCEL,w[1],(9<<56)|(spot<<48)|x[4]) end
    end
   end
   for p=0,1 do Duel.Hint(VG_ACCEL,p,nacc[p] or 0) end
@@ -339,7 +339,7 @@ local function option(p,title,labels)
 end
 local function onTable(i) local c=C[i] return c and (c:IsLocation(H) or ((c:IsLocation(M) or c:IsLocation(S)) and not c:GetOverlayTarget()) or (c:IsLocation(R) and W[i] and W[i][6])) end
 local function fieldBit(k) if k==9 then return 1<<5 end return 1<<(k<5 and k or k+3) end -- 0 = Accel left, 9 = Accel right
-local function circle(p,keys,title)
+local function circle(p,keys,title,must) -- must: no way out, so the vanguard is not lit as "cancel"
  -- Accel circles 3 and later (keys 10+) stand in their own window. The question is an option list; the
  -- hints before it tell the game which circle each option is, so it is answered on the board or in that window.
  local more={}
@@ -352,13 +352,12 @@ local function circle(p,keys,title)
    labels[n]=k>=10 and "Accel circle "..(k-7) or names[k] or "Circle"
    if k>=10 then link(n,64+k-7) else link(n,k==9 and 5 or k<5 and k or k+3) end
   end
-  labels[#labels+1]="Cancel"
-  link(#labels,2) link(#labels,255)
+  if not must then labels[#labels+1]="Cancel" link(#labels,2) link(#labels,255) end
   local o=option(p,title or 8440,labels)
-  if o==#labels then return nil end
+  if not must and o==#labels then return nil end
   return o
  end
- local mask=fieldBit(2) -- the vanguard cancels
+ local mask=must and 0 or fieldBit(2) -- the vanguard cancels
  for _,k in ipairs(keys) do if k<10 then mask=mask|fieldBit(k) end end
  Duel.Hint(HINT_SELECTMSG,p,title or 8440)
  local got=Duel.SelectFieldZone(p,1,M|S,0,(~mask)&0xffffffff)
@@ -366,7 +365,7 @@ local function circle(p,keys,title)
 end
 local function choose(q)
  if q.z then
-  for _=1,20 do local k=circle(q.p,q.z,text(q.p,9000,q.t)) if k then return {k} end end
+  for _=1,20 do local k=circle(q.p,q.z,text(q.p,9000,q.t),true) if k then return {k} end end
   return {1}
  end
  local seen,plain={},true
