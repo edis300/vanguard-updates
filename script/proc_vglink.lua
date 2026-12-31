@@ -280,11 +280,17 @@ local function step(st)
    if #t>0 then Duel.ConfirmCards(1-p,Group.CreateGroup(table.unpack(t))) end
   end
  end
+ -- A card revealed from the ride deck: it turns over on the pile and back again, for both fighters.
+ if st.rr then
+  local t={}
+  for _,i in ipairs(st.rr) do if C[i] and C[i]:IsLocation(X) then t[#t+1]=C[i] end end
+  for p=0,(VG_ROOM and 1 or 0) do if #t>0 then Duel.ConfirmCards(p,Group.CreateGroup(table.unpack(t))) end end -- online each fighter gets their own; on one PC once is enough
+ end
  -- Cards a skill reveals from the deck: the program's own window (a single card turns over on the deck), for both fighters.
  if st.lo then
   local t={}
   for _,i in ipairs(st.lo) do if C[i] and C[i]:IsLocation(D) then t[#t+1]=C[i] end end
-  if #t>0 then for p=0,1 do Duel.ConfirmCards(p,Group.CreateGroup(table.unpack(t))) end end
+  if #t>0 then for p=0,(VG_ROOM and 1 or 0) do Duel.ConfirmCards(p,Group.CreateGroup(table.unpack(t))) end end
  end
  if st.sh then for _,p in ipairs(st.sh) do Duel.ShuffleDeck(p) end end -- the shuffle animation (the engine has the real order)
  if st.en then for p=0,1 do if st.en[p+1]>=0 then Duel.Hint(VG_ENERGY,p,st.en[p+1]) end end end
