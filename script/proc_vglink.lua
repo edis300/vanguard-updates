@@ -220,14 +220,23 @@ local function rideMarks(new)
  for p in pairs(sent) do Duel.Hint(VG_ACCEL,p,nacc[p] or 0) end -- older programs read every hint as a number of circles
 end
 local fighting=false
+local gb={-1,-1}
 local function step(st)
  if st.su then Duel.Hint(VG_ACCEL,0,13<<56) for p=0,1 do Duel.Hint(VG_ACCEL,p,nacc[p] or 0) end end -- "Stand up, Vanguard!"
  if st.lg then for n,m in ipairs(st.lg) do logline(m,st.lc and st.lc[n]) end end
  if st.be and fighting then Duel.VgBattle(2) fighting=false end
  if st.t then active=st.t Duel.VgPhase(st.t,0) end
+ -- Whose turn it is and the Generation Break of each fighter (older programs skip the kind).
+ if st.gb then gb=st.gb end
+ if st.t or st.gb then
+  for p=0,1 do Duel.Hint(VG_ACCEL,p,(16<<56)|((gb[p+1]>=0 and gb[p+1]+1 or 0)<<48)|(active==p and 1 or 0)) end
+  for p=0,1 do Duel.Hint(VG_ACCEL,p,nacc[p] or 0) end
+ end
  if st.ph then Duel.VgPhase(active,st.ph) end
  -- An effect starts: the card's activation blip with its sound (30 frames), before anything moves.
  if st.fx then for _,x in ipairs(st.fx) do Duel.Hint(HINT_CARD,x[1],x[2]) end end
+ -- A double-sided card (Neon Gyze): back up on its pile first, so the other side turns up on the way to its new place.
+ for _,x in ipairs(st.fl or {}) do local c=C[x[1]] if c then if c:IsLocation(X) then Duel.VgPosition(c,8) end c:Recreate(x[2]) end end
  for _,x in ipairs(st.bo or {}) do if C[x[1]] and C[x[2]] then bornAt[C[x[1]]]=C[x[2]] end end
  place(st)
  for p=0,1 do
@@ -280,7 +289,7 @@ local function step(st)
    if #t>0 then Duel.ConfirmCards(1-p,Group.CreateGroup(table.unpack(t))) end
   end
  end
- -- A card revealed from the ride deck: it turns over on the pile and back again, for both fighters.
+ -- A card revealed from the ride deck or the G zone: it turns over on the pile and back again, for both fighters.
  if st.rr then
   local t={}
   for _,i in ipairs(st.rr) do if C[i] and C[i]:IsLocation(X) then t[#t+1]=C[i] end end
@@ -621,6 +630,7 @@ local function play()
   if not r then problem("The rules engine stopped. See vanguard-engine/engine.log.") return end
   bind(r.cards,r.steps)
   for _,st in ipairs(r.steps) do step(st) end
+  if r.hold then Duel.VgLink("hold") return end -- showcase.js only: the board stands still (the engine never answers)
   if r.err then problem(r.err) return end
   if r.over then
    if VG_CHECKED then Debug.Message("RESULT cards "..#C.." misplaced "..VG_CHECKED.." pileswaps "..pileSwaps) end
