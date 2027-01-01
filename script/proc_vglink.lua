@@ -257,7 +257,7 @@ local function step(st)
    local l,spot=w and w[2]
    if l==M then spot=w[3] elseif l==S then spot=8+w[3] elseif l==R and w[6] then spot=64+w[6] end
    if spot and isAt(c,w) then
-    Duel.Hint(VG_ACCEL,w[1],(9<<56)|(spot<<48)|x[4]) -- the power first: critical and shield make the numbers visible
+    Duel.Hint(VG_ACCEL,w[1],(9<<56)|(spot<<48)|((x[6] or 0)<<32)|x[4]) -- the power first: critical and shield make the numbers visible
     Duel.Hint(VG_ACCEL,w[1],(8<<56)|(spot<<48)|(math.min(x[2],255)<<40)|(x[5]<<32)|x[3])
    end
   end
