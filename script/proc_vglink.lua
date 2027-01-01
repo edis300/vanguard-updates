@@ -372,6 +372,7 @@ local function circle(p,keys,title,must) -- must: no way out, so the vanguard is
  local got=Duel.SelectFieldZone(p,1,M|S,0,(~mask)&0xffffffff)
  for n,k in ipairs(keys) do if k<10 and got==fieldBit(k) then return n end end
 end
+local function view(q) if q.cv then Duel.Hint(VG_TEXT,q.p,(9<<56)|q.cv) end return q.cv end -- the card the question is about, above the buttons
 local function choose(q)
  if q.z then
   for _=1,20 do local k=circle(q.p,q.z,text(q.p,9000,q.t),true) if k then return {k} end end
@@ -397,6 +398,7 @@ local function choose(q)
   local names={}
   for k,n in ipairs(left) do names[k]=q.i[n][2] end
   if #r>=q.min then names[#names+1]=#r>0 and "That is all" or "No, choose nothing" end
+  view(q)
   local k=option(q.p,q.t,names)
   if not left[k] then break end
   r[#r+1]=table.remove(left,k)
@@ -515,7 +517,7 @@ local function guard(q)
  return r
 end
 local ask={choose=choose,ride=ride,main=main,battle=battle,guard=guard,
- confirm=function(q) return {Duel.SelectYesNo(q.p,text(q.p,9000,q.t)) and 1 or 0} end}
+ confirm=function(q) if view(q) then return {option(q.p,q.t,{"Yes","No"})==1 and 1 or 0} end return {Duel.SelectYesNo(q.p,text(q.p,9000,q.t)) and 1 or 0} end}
 
 -- Fight ---------------------------------------------------------------
 local starter={}

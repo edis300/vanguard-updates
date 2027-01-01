@@ -66,13 +66,16 @@ const names=new Map();let named=1;
 function inLine(m,l){for(;named<byIdx.length;named++){const c=byIdx[named];if(c)names.set(D(c.x).name,c.x.id)}for(const c of l||[])if(NUM.has(c.id))names.set(c.n,c.id);if(!names.tk){names.tk=1;for(const id of NUM.keys())if(TICKET.test(id)&&DB.cards[id]&&!names.has(D({id}).name))names.set(D({id}).name,id)}
  const r=[];let t=m;for(const nm of[...names.keys()].filter(x=>x&&t.includes(x)).sort((a,b)=>b.length-a.length)){let i;while((i=t.indexOf(nm))>=0){r.push([i,names.get(nm)]);t=t.slice(0,i)+'\u0001'.repeat(nm.length)+t.slice(i+nm.length)}}
  return r.sort((a,b)=>a[0]-b[0])}
-function tell(m,l){const at=inLine(m,l),n=at.map(x=>x[1]);const skill=/\[(AUTO|ACT|CONT)\]/.test(m)/* a skill's own text only says what will happen */,lead=skill?null:/\breveals?\b/i.exec(m);let i=0;if(lead)i=Math.max(0,at.findIndex(x=>x[0]>lead.index));
+function tell(m0,l){/* the card in front of the colon only acts ("Player · Card: puts X into hand") */const by=/^[^·:]* · .*?:\s+(?=(?:reveals?|puts?|put|adds?|returns?|takes?)\b)/i.exec(m0),m=by?' '.repeat(by[0].length)+m0.slice(by[0].length):m0,at=inLine(m,l),n=at.map(x=>x[1]);const skill=/\[(AUTO|ACT|CONT)\]/.test(m)/* a skill's own text only says what will happen */,lead=skill?null:/\breveals?\b/i.exec(m);let i=0;if(lead)i=Math.max(0,at.findIndex(x=>x[0]>lead.index));
  if(n.length&&!skill){const hand=/\b(reveals?|puts?|put|goes|returns?|adds?|added|takes?)\b.*\bhand\b/i.test(m)&&!/from (the |their |your )?hand\b/i.test(m);if(hand||lead)told.push({ids:n.slice(lead?i:0),hand,own:!!lead&&/\bfrom (the |their |your )?hand\b|\(hand\)/i.test(m)})}
  return{main:NUM.get(n[i])||0,more:lead&&n.length-i>1?n.slice(i):[]}}
 function shown(now){const r=[],at2=i=>now.get(i)&&now.get(i)[1]===2;for(const c of came)if(!c.done&&TICKET.test(c.x.id)&&at2(c.i)){c.done=true;r.push(c.i)}
- if(logQ.some(q=>/\bdraws?\b/i.test(q.m)))drew=true;for(const t of told)for(const id of t.ids.splice(0)){let c=came.find(c=>!c.done&&c.x.id===id&&at2(c.i)&&(t.hand||!drew));if(c){c.done=true;r.push(c.i);continue}
+ if(logQ.some(q=>/\bdraws?\b/i.test(q.m)))drew=true;for(const t of told)for(const id of t.ids.splice(0)){let c=came.findLast(c=>!c.done&&c.x.id===id&&at2(c.i)&&(t.hand||!drew));if(c){c.done=true;r.push(c.i);continue}
   if(t.own){for(const p of g.P){const x=p.hand.find(x=>x.id===id);if(x){const i=reg(x,p.i);if(i&&at2(i)&&!r.includes(i))r.push(i);break}}}else(t.wait=t.wait||[]).push(id)}
  told=told.filter(t=>(t.ids=t.wait||[],t.wait=null,t.ids.length));return r}
+// One searched card was three lines ("deck -> hand", "puts ... into hand", "reveals ..."): one line says it all.
+function oneLine(Q){const R=[];for(let i=0;i<Q.length;i++){const m=/^([^:·]+): (.+) deck \u2192 hand\.$/.exec(Q[i].m);if(!m){R.push(Q[i]);continue}const at=l=>{const q=Q[l],r=q&&/^([^·]+) · (.+?):\s+(puts|reveals) (.+?)( into (?:the |their )?hand)?\.$/.exec(q.m);return r&&r[1]===m[1]&&r[4]===m[2]?r:null};
+ let j=i+1,by='',rev=false;for(let r;(r=at(j))&&(r[3]==='puts'?!!r[5]&&!by:!rev);j++){by=r[2];if(r[3]==='reveals')rev=true}if(j===i+1){R.push(Q[i]);continue}R.push({...Q[i],m:`${m[1]} · ${by}: ${m[2]} deck \u2192 hand${rev?' (revealed)':''}.`});i=j-1}return R}
 let standup=0;let logQ=[];let stage=2; // 0 = before rock-paper-scissors is settled, 1 = hands dealt and mulligan, 2 = vanguards face up
 const prison=p=>(p.orderZone||[]).find(x=>x&&!x.faceDown&&NUM.has(x.id)&&D(x).otag==='Prison');
 const PH={draw:1,ride:2,main:4,battle:8,end:512};
@@ -109,7 +112,7 @@ function snap(){if(!g)return;const now=new Map();
  const b=g.battle&&g.battle.A&&g.battle.T?g.battle:null;if(b!==lastBattle){if(lastBattle)st+='be=1,';lastBattle=b;for(const p of g.P){const h=b?(accels(p).find(x=>x[1]>2&&[b.A,b.T].includes(p.circles[x[0]].u))||[0,0])[1]:0;if((p.__hot||0)!==h){p.__hot=h;st+=`ah${p.i}=${h},`}}if(b){const A=reg(b.A,0),T=reg(b.T,0);if(A&&T)st+=`ba={${A},${T}},`}}
  if(rv!==lastReveal){lastReveal=rv;if(rv&&rv.card)st+=`ck={${rv.p.i},${NUM.get(rv.card.id)||0},${D(rv.card).type==='trigger'?1:0}},`}
  /* cards from the ride deck, once each: the board marks them RD */{const R=[];for(const k of now.keys())if(!rdSeen.has(k)&&byIdx[k].x.rdk){rdSeen.add(k);R.push(k)}if(R.length)st+='rd={'+R+'},'}
- if(logQ.length){st+='lg={'+logQ.map(q=>S(q.m)).join(',')+'},lc={'+logQ.map(q=>q.n)+'},';logQ=[]}if(rvl.length)st+='rv={'+rvl+'},';if(lo.length)st+='lo={'+lo+'},';
+ logQ=oneLine(logQ);if(logQ.length){st+='lg={'+logQ.map(q=>S(q.m)).join(',')+'},lc={'+logQ.map(q=>q.n)+'},';logQ=[]}if(rvl.length)st+='rv={'+rvl+'},';if(lo.length)st+='lo={'+lo+'},';
  /* decks shuffled since the last look: the board plays its shuffle animation */{const sh=[];for(const p of g.P){const d=p.deck,n=d.__sh||0;if(n&&(p.__shD!==d||p.__shN!==n)&&d.length>1)sh.push(p.i);p.__shD=d;p.__shN=n}if(sh.length)st+='sh={'+sh+'},'}
  /* critical, shield and power of every unit on a circle, sent whenever one of them changes; 1 = an order standing there as a unit, 2 / 4 = critical above / below the printed one */
  {const cr=[],on=new Map();for(const p of g.P)for(const k in p.circles){const u=p.circles[k].u,i=u&&idx.get(u.uid),v=i&&now.get(i);if(!v||v[3]===2)continue;const t=unitStats(u);if(!t)continue;on.set(i,t);const o=stats.get(i);if(!o||o.join()!==t.join()||!prev.has(i)||prev.get(i).slice(0,3).join()!==v.slice(0,3).join())cr.push(`{${i},${t}}`)}stats=on;if(cr.length)st+='cr={'+cr.join(',')+'},'
@@ -185,6 +188,16 @@ function guardLimits(o){const b=g.battle,r=[];if(!b||!b.A||b.p===o||b.p!==o.opp)
 function hover(info){if(!g||stage<2)return;const now=new Map();for(const p of g.P){for(const k in p.circles){const c=p.circles[k],z=MZ[k]||AZ[k];if(!c.u||c.u.faceDown)continue;let t='';try{t=why(p,c.u,k,info)}catch(e){err('hover box: '+e.message)}if(t)now.set(8500+p.i*128+(z?z[1]+(z[0]===8?8:0):64+(+k.slice(1)||0)),t)}
   running[p.i]=running[p.i].filter(l=>l.end>=g.turnNo);const n=new Map();for(const l of running[p.i]){const t=l.s+' ('+till(l.end)+'): '+l.by;n.set(t,(n.get(t)||0)+1)}const t=[...n].map(([t,q])=>wrapT(t+(q>1?'  x'+q:''))).join('\n');let gl=[];try{gl=guardLimits(p)}catch(e){err('hover box: '+e.message)}const T=[gl.length?wrapT('Guarding now: '+gl.join('. ')):'',t].filter(Boolean).join('\n');if(T)now.set(8760+p.i,T)}
  const L=[];for(const[i,t]of now)if(seenWhy.get(i)!==t)L.push([i,t]);for(const i of seenWhy.keys())if(!now.has(i))L.push([i,'']);seenWhy.clear();for(const[i,t]of now)seenWhy.set(i,t);if(L.length)out.steps.push('{wh={'+L.map(([i,t])=>`{${i},${SL(t.replace(/\n/g,'\u0001')).replace(/\u0001/g,'\\n')}}`).join(',')+'},c={}}')}
+// ---- the card a question is about (a peek at the top card): shown above the buttons to the asked fighter only, instead of its name in the title.
+// All options about one deck card, or its name where the title speaks of that card. "<unit>: discard the top card?" must never match: it would give the top card away.
+const esc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+function viewed(p,title,items){const T=String(title||'');if(items&&(items.length>5||items.some(x=>String(x.label||'').length>60)))return null;const off=x=>x&&x.id&&(g.P.some(q=>q.deck.includes(x))||limbo.some(k=>byIdx[k].x===x)||!g.P.some(q=>where1(q,x)));
+ const own=items&&items.length>1&&items.every(x=>x.card&&x.card===items[0].card)?items[0].card:null,l=own?[own]:items&&items.some(x=>x.card)?[]:[p.deck[0],p.opp.deck[0],...limbo.map(k=>byIdx[k].x)];
+ for(const x of l){if(!off(x)||!NUM.has(x.id))continue;const n=D(x).name,N=esc(n);if(!T.includes(n)){if(own)return{x,t:T};continue}
+  const hit=own||new RegExp('\\b[Tt]op cards?\\b[^:?]{0,45}?(?::|\\bis) '+N+'|\\b[Tt]op card '+N+'|\\b(?:[Pp]ut|[Kk]eep) '+N+' (?:on|into|\\(top)|^(?:[^:]{1,60}: )?'+N+'(?:: (?!.*top card)(?:.*\\bit\\b.*\\b(?:top|bottom|soul)\\b|(?:top|bottom)\\b)| \u2014 | was revealed\\.)').test(T);if(!hit)continue;
+  let s=T.replace(n,'\u0001').replace(' is \u0001: ',': ').replace(/(?:: | is |^)\u0001(?=\.? *$|\.? [A-Z]| [\u2014-] )/,'').replace(/^\u0001: /,'').replace(/ \(top of your deck\)/,m=>m).replace('\u0001','this card').replace(/^ *[\u2014-] */,'').trim();s=s?s[0].toUpperCase()+s.slice(1):'Look at this card';return{x,t:s}}return null}
+const where1=(q,x)=>['hand','damage','soul','drop','bind','gc','orderZone','gzone','rideDeck'].some(z=>(q[z]||[]).includes(x))||Object.values(q.circles).some(c=>c.u===x);
+const viewNo=v=>{if(!v)return'';if(limbo.length===1&&byIdx[limbo[0]].x===v.x)lkSeen=limbo.join();return`cv=${NUM.get(v.x.id)},`};
 // ---- questions. Every option carries the card it belongs to (0 = none) and a label.
 const io={
  choose:async(p,o)=>{if(!o.items.length)return[];const mu=/^Mulligan/.test(o.title||'')&&!p.i&&!p.isAI&&!g.P[1].isAI;/* the other fighter may pick at the same time */if(p.isAI){let r=o.ai?o.ai(o.items):o.items.slice(0,Math.max(o.min??1,0)).map(x=>x.value);if(!Array.isArray(r))r=[r];return r.filter(v=>v!==undefined)}const min=Math.min(o.min??1,o.items.length),max=Math.min(o.max??1,o.items.length);snap();
@@ -192,11 +205,11 @@ const io={
    // One of the fighter's own circles: let them click the circle instead of reading a list.
    let z='';if(min===1&&max===1&&o.items.every(x=>!x.card&&typeof x.value==='string'&&KEY[x.value]&&x.value!=='VC')){const fits=q=>o.items.every(x=>{const u=q.circles[x.value]&&q.circles[x.value].u;return u?String(x.label||'').includes(name(u)):/\(open\)|^[A-Z]{2}$/.test(String(x.label||''))});
     if(fits(p)&&!(fits(p.opp)&&/opponent/i.test(String(o.title||'')+String(o.text||''))))z=`z={${o.items.map(x=>KEY[x.value]).join(',')}},`}
-  const r=await ask(`{k="choose",${mu?'mu=1,':''}p=${p.i},t=${S(short(o.title||o.text||'Choose'))},min=${min},max=${max},${z}i={${it.join(',')}}}`);
+  const v=max===1&&!z?viewed(p,o.title,o.items):null;const r=await ask(`{k="choose",${mu?'mu=1,':''}p=${p.i},${viewNo(v)}t=${S(short(v?v.t:o.title||o.text||'Choose'))},min=${min},max=${max},${z}i={${it.join(',')}}}`);
   const s=[...new Set(r.map(n=>n-1).filter(n=>n>=0&&n<o.items.length))].slice(0,max);for(let i=0;s.length<min&&i<o.items.length;i++)if(!s.includes(i))s.push(i);return s.map(n=>o.items[n].value).filter(v=>v!==undefined)},
- confirm:async(p,t,ai)=>p.isAI?ai===undefined||!!ai:boostSaid(t)??(await ask(`{k="confirm",p=${p.i},t=${S(t)}}`))[0]===1,
+ confirm:async(p,t,ai)=>p.isAI?ai===undefined||!!ai:boostSaid(t)??(await(()=>{snap();const v=viewed(p,t);return ask(`{k="confirm",p=${p.i},${viewNo(v)}t=${S(v?v.t:t)}}`)})())[0]===1,
  manual:async()=>{},
- phase:async(p,ph)=>{if(p.isAI)return;for(let n=0;n<400&&!g.over;n++){const A=actions(p,ph);
+ phase:async(p,ph)=>{if(p.isAI)return;if(/\basks\b/.test(CHEAT)&&!p.i&&!g.__asks){/* test switch: Counter Blast 2, Counter Charge 1, a peek with buttons and one with yes/no */g.__asks=1;const n=[];for(const x of[...p.deck])if(n.length<5&&!n.some(y=>y.id===x.id))n.push(p.deck.splice(p.deck.indexOf(x),1)[0]);n.forEach((x,i)=>{x.faceUp=i!==1;p.damage.push(x)});await g.cb(p,2);await g.cc(p,1);const x=p.deck[0];await io.choose(p,{title:'Top card of your deck: '+D(x).name,items:[{label:'Leave it on the top of the deck',value:'t',card:x},{label:'Put it into soul',value:'s',card:x}],min:1,max:1});await io.confirm(p,'Top card: '+D(x).name+' - discard it? (No = put it on the bottom of the deck)')}for(let n=0;n<400&&!g.over;n++){const A=actions(p,ph);
   if(!A.length&&ph!=='main')return;
   const r=await ask(`{k="${ph}",p=${p.i},${ph==='main'?`e=${S(g.turnNo===1?'Finish your main phase?':'Go to the battle phase?')},`:''}i={${A.map(a=>`{${a.c?reg(a.c,p.i):0},${S(a.l)}${a.w?',w={'+a.w.map(k=>typeof k==='string'?KEY[k]??-1:k).join(',')+'}':''}${a.b?',b={'+a.b.map(x=>`{${S(x.t+x.n)},v=${x.v}}`).join(',')+'}':''}}`).join(',')}}}`);
   const a=A[(r[0]||0)-1];if(!a)return;g.busy=true;preBoost=a.b?a.b.map((x,i)=>({t:x.t,yes:r[2]===i+1})):[];try{const done=await a.f(a.w?a.w[(r[1]||1)-1]:undefined);await(g.flushQ&&g.flushQ())
