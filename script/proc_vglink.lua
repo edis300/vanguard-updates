@@ -195,11 +195,13 @@ local function accel(p,t)
  Duel.Hint(VG_ACCEL,p,math.min(t[1],2)) -- last: older clients know only this one
 end
 -- Cards from the ride deck: a mark on them wherever they lie (hint kind 15: place * 4 + block of 48 cards, one bit per card).
-local rides,rideSent={},{}
-local function rideMarks(new)
- for _,i in ipairs(new or {}) do rides[#rides+1]=i end
+-- Kind 17 in the same way: orders of the order zone that are at rest.
+local rides,marksSent={},{[15]={},[17]={}}
+local resting={}
+local function sendMarks(kind,cards)
+ local was=marksSent[kind]
  local now={}
- for _,i in ipairs(rides) do
+ for _,i in ipairs(cards) do
   local c=C[i]
   local l,h=c:GetLocation(),c
   local z=l==H and 1 or l==M and 2 or l==S and 3 or l==G and 4 or l==R and 5 or nil
@@ -213,10 +215,10 @@ local function rideMarks(new)
   end
  end
  local sent={}
- for k,t in pairs(now) do if rideSent[k]~=t[2] then sent[k//64]=true Duel.Hint(VG_ACCEL,k//64,(15<<56)|((k%64)<<48)|t[1]) end end
- for k in pairs(rideSent) do if not now[k] then sent[k//64]=true Duel.Hint(VG_ACCEL,k//64,(15<<56)|((k%64)<<48)) end end
- rideSent={}
- for k,t in pairs(now) do rideSent[k]=t[2] end
+ for k,t in pairs(now) do if was[k]~=t[2] then sent[k//64]=true Duel.Hint(VG_ACCEL,k//64,(kind<<56)|((k%64)<<48)|t[1]) end end
+ for k in pairs(was) do if not now[k] then sent[k//64]=true Duel.Hint(VG_ACCEL,k//64,(kind<<56)|((k%64)<<48)) end end
+ marksSent[kind]={}
+ for k,t in pairs(now) do marksSent[kind][k]=t[2] end
  for p in pairs(sent) do Duel.Hint(VG_ACCEL,p,nacc[p] or 0) end -- older programs read every hint as a number of circles
 end
 local fighting=false
@@ -280,7 +282,10 @@ local function step(st)
  if stale and Duel.VgRefresh then Duel.VgRefresh(0,nacc[0] or 0) end
  stale=false
  gzone(#st.c>0)
- rideMarks(st.rd)
+ for _,i in ipairs(st.rd or {}) do rides[#rides+1]=i end
+ sendMarks(15,rides)
+ if st.oz then resting=st.oz end
+ sendMarks(17,resting)
  -- Cards shown on their way to the hand (and every ticket or gift): face up for both fighters for 1.5 seconds, then the back again.
  if st.rv then
   for p=0,1 do
