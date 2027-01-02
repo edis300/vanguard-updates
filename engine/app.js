@@ -5035,7 +5035,7 @@ function autoBuild(clan,flag){
  const score=c=>(c.script?2:0)-(c.bugged?3:0);
  const pick=f=>real.filter(f).sort((a,b)=>(a.sentinel?1:0)-(b.sentinel?1:0)||score(b)-score(a)||b.power-a.power||a.id.localeCompare(b.id));
  let ride=null,sid=null;
- if(std){ride=[0,1,2,3].map(g=>{if(g===0&&bfF){bump(bfF,1);return bfF.id}const c=pick(x=>x.grade===g&&x.type==='normal'&&!x.sentinel)[0];if(!c||room(c.id)<=0)return null;bump(c,1);return c.id});sid=ride[0]}
+ if(std){ride=[0,1,2,3].map(g=>{if(g===0&&bfF){bump(bfF,1);return bfF.id}const c=pick(x=>x.grade===g&&x.type==='normal'&&!x.sentinel&&!/cannot be (?:normal )?ridden/i.test(x.text||''))[0];if(!c||room(c.id)<=0)return null;bump(c,1);return c.id});sid=ride[0]}
  const T=x=>x.type==='trigger';let l,tl=16;
  l=take(pick(c=>T(c)&&c.trigger==='heal'),4);if(l)l-=add(`ph-${k}-h`,l);tl-=4-l;
  l=take(pick(c=>T(c)&&c.trigger==='critical'),8);if(l)l-=add(`ph-${k}-c`,l);tl-=8-l;

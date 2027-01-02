@@ -631,9 +631,10 @@ local function play()
  line=line.."|"..(starter[0] or 0).."|"..(starter[1] or 0)
  for p=0,1 do Duel.SetLP(p,6) end
  while true do
-  local s=Duel.VgLink(line)
+  local s,late=Duel.VgLink(line)
   local r=s and load("return "..s,"engine","t",{})
   r=r and r()
+  if late then problem("The rules engine did not answer in time, so a card skill may be stuck. The fight ends as a draw.") return end
   if not r then problem("The rules engine stopped. See vanguard-engine/engine.log.") return end
   bind(r.cards,r.steps)
   for _,st in ipairs(r.steps) do step(st) end
@@ -643,6 +644,7 @@ local function play()
    if VG_CHECKED then Debug.Message("RESULT cards "..#C.." misplaced "..VG_CHECKED.." pileswaps "..pileSwaps) end
    Duel.Win(r.over,0xe0) return
   end
+  if not r.q then problem("The rules engine sent no question. The fight ends as a draw.") return end
   -- Looking at cards of the deck: all of them in the program's own window, only for the fighter who looks.
   if r.q.lk then
    local t={}
