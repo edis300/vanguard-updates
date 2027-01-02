@@ -436,6 +436,18 @@ local function inZone(i,p,vc)
  if not c or not w or w[1]~=p then return false end
  return c:IsLocation(G) or c:IsLocation(R) or c:IsLocation(X) or (vc and c:GetOverlayTarget()==vc)
 end
+-- Cards that cannot be used now and the reason; a click on one shows it. Every reason is sent once.
+local function blocked(p,l,clear)
+ if clear then Duel.Hint(VG_TEXT,p,8<<56) end
+ local id,n={},0
+ for _,x in ipairs(l or {}) do
+  local c=C[x[1]]
+  if c and (id[x[2]] or n<8) then
+   if not id[x[2]] then n=n+1 id[x[2]]=text(p,9380+n,x[2]) end
+   Duel.Hint(VG_TEXT,p,(8<<56)|((c:GetLocation()&0xff)<<40)|((c:GetSequence()&0xff)<<32)|id[x[2]])
+  end
+ end
+end
 local function main(q)
  local p=q.p
  local vc=at(p,M,2)
@@ -449,6 +461,7 @@ local function main(q)
    else other[#other+1]=n end
   end
   idx[#idx+1]=number(vc)
+  blocked(p,q.bl,true)
   local c=select(p,idx,8444,0,1)[1]
   if not c and Duel.SelectYesNo(p,text(p,9000,q.e or "Go to the battle phase?")) then return {0} end
   local n
@@ -463,7 +476,7 @@ local function main(q)
   else
    local t=of[number(c)]
    n=t[1]
-   if #t>1 then
+   if #t>1 or q.i[n].o then -- an order is never played by one click
     local label={}
     for k,m in ipairs(t) do label[k]=q.i[m][2] end
     label[#label+1]=8090
@@ -513,10 +526,7 @@ local function guard(q)
    Duel.Hint(VG_TEXT,q.p,(6<<56)|(x.f<<48)|((c:GetLocation()&0xff)<<40)|((c:GetSequence()&0xff)<<32)|math.min(x.s,0x7fffffff))
    if x.b>0 then Duel.Hint(VG_TEXT,q.p,(7<<56)|x.b) end
   end
-  for n,x in ipairs(q.bl or {}) do
-   local c=C[x[1]]
-   if c and n<=8 then Duel.Hint(VG_TEXT,q.p,(8<<56)|((c:GetLocation()&0xff)<<40)|((c:GetSequence()&0xff)<<32)|text(q.p,9380+n,x[2])) end
-  end
+  blocked(q.p,q.bl)
  end
  local r={}
  for _,c in ipairs(select(q.p,idx,text(q.p,9000,q.t),0,#idx)) do
