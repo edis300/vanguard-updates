@@ -505,6 +505,9 @@ local function guard(q)
  if q.atk then
   Duel.Hint(VG_TEXT,q.p,(4<<56)|(q.drv<<48)|(q.crit<<40)|q.atk)
   Duel.Hint(VG_TEXT,q.p,(5<<56)|(q.gc<<48)|(q.nh<<47)|q.def)
+  for n,k in ipairs(q.mt or {}) do
+   if k>=0 and k<64 then Duel.Hint(VG_TEXT,q.p,(10<<56)|((n==q.mn and 1 or 0)<<16)|(n<<8)|(k>=10 and 64+k-7 or k==9 and 5 or k>=6 and k+3 or k)) end
+  end
   for _,x in ipairs(q.i) do
    local c=C[x[1]]
    Duel.Hint(VG_TEXT,q.p,(6<<56)|(x.f<<48)|((c:GetLocation()&0xff)<<40)|((c:GetSequence()&0xff)<<32)|math.min(x.s,0x7fffffff))
